@@ -224,6 +224,7 @@ static void _Seek(long at) {
 int TAPReadBlock(uint8_t *to,int most,int wanted,bool exactly) {
     static const CBMTAPE tape = { _NextWave,_Tell,_Seek,122,168,260 };
     if (file < 0 || !isPlaying || recording) return 0;
+    STGLoading();
     const long was = position;
     int count;
     secondHalf = 0;

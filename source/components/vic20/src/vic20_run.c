@@ -10,6 +10,7 @@
 // *******************************************************************************************
 
 #include <stdlib.h>
+#include "storage_module.h"
 #include "common_module.h"
 #include "drive1541_module.h"
 #include "sound_module.h"
@@ -106,6 +107,7 @@ bool MCHUpdate(void) {
     #endif
     if (draw) { lastDrawn = now;statistics.drawn++; }
     MCHRunFrame(draw);
+    if (MCHTapeIsWanted() || D41IsBusy()) STGLoading();                             // Flash the LED
     VIDFrame();
     framesSince++;statistics.frames++;
     const int taken = COMClockMicroseconds() - now;
