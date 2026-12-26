@@ -17,7 +17,7 @@
 #
 import glob,os,shutil,subprocess,sys,tempfile
 
-REPOSITORY = "esp32-systems/vic-20"
+REPOSITORY = "esp32-systems/commodore-vic20"
 NAME = "vic20-board"
 
 def Esptool():
