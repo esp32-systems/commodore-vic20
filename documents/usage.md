@@ -1,0 +1,94 @@
+# Using it
+
+It is a Commodore VIC-20 : a 6502 at 1.1MHz, 5K of memory or more, and the VIC chip's 22 columns, 16 colours and four voices. PAL or NTSC.
+
+## On a PC
+
+```
+make -C source/vic20 emulator
+build/vic20 -start game.prg
+```
+
+It needs a C compiler, CMake and SDL3. `build/vic20 --help` lists the options.
+
+| | |
+| --- | --- |
+| `-start <file>` | A program, cartridge, tape or disk on the storage : start it |
+| `-load <file>` | The same, from anywhere on the PC. A program or a cartridge |
+| `-pal` `-ntsc` | 50Hz or 60Hz |
+| `-memory <n>` | Memory added : 0, 3, 8, 16, 24 or 32K (24 and 3) |
+| `-cart <file>` | A cartridge. Give it more than once for one in pieces |
+| `-tape <file>` | A tape |
+| `-8` to `-11 <what>` | What is in that drive : a D64, D71, D81 or G64, or a directory |
+| `-fastdrive` | Drive 8 isn't a 1541, so is faster |
+| `-turbo` | The CPU as fast as there is time for |
+| `-speed <n>` | Times real speed, 1 to 16. 0 is flat out |
+| `-type <text>` | Type this once BASIC is ready. `\n` is RETURN |
+| `-frames <n>` `-screenshot <file>` `-dump <file>` | Run for so long, then save the picture, or the memory |
+| `-debug` | Start stopped, in the debugger |
+| `-storage <dir>` `-headless` `-control [port]` | Where the "SD card" is, no window, and `control.py` |
+
+## Starting a game
+
+Print Screen opens the menu. "Start a file" takes any of these :
+
+| | |
+| --- | --- |
+| `.prg` | A program. A cartridge that was saved as one is known by where it goes |
+| `.crt` `.bin` `.rom` | A cartridge |
+| `.tap` | A tape. It is as slow as a real one : "Speed" helps |
+| `.d64` `.g64` `.d71` `.d81` | A disk. Its first program is started |
+
+**Memory.** Many games want some added, and others don't work with it. If the file's name has `[8k]` in it, or 3, 16, 24, 32 or 35, that much is given. If not, it is worked out from where the program goes. Only the program knows if it needs more, so if a game doesn't start, change "Memory added" in the menu and use "Restart", or put it in the name.
+
+`[sys 8192]` in the name starts it with that instead of `RUN`.
+
+**A cartridge in pieces** is two or more files, whose names are the same but for the address, such as `[2000]` and `[A000]`. Keep them in one directory. Starting one brings in the others.
+
+**A program in pieces** loads the rest from drive 8, which is made the directory that it is in.
+
+**50Hz or 60Hz.** A game made for one may be off the centre of the screen with the other. Some have their own keys for that.
+
+## The emulator's own keys
+
+| | |
+| --- | --- |
+| Print Screen | The menu |
+| Scroll Lock | The debugger |
+| Ctrl-F12 | Turbo |
+| Ctrl-Escape | Restart, as if it was turned off and on |
+
+## The VIC-20's keys
+
+F1 to F8 and the letters are where you expect. These are different :
+
+| PC | VIC-20 | PC | VIC-20 |
+| --- | --- | --- | --- |
+| Backspace | INST/DEL | Left Alt | Commodore |
+| Home | CLR/HOME | End, Escape | RUN/STOP |
+| Insert | Pound | Page Down | RESTORE |
+| Delete | Up arrow | `` ` `` | Left arrow |
+| `[` `]` | `@` `*` | `'` `=` | `:` `=` |
+| `-` | `-` | `\` | `+` |
+
+**The joystick** is the numeric keypad : 8, 2, 4 and 6 move, and 0, 5 or Enter fires. A gamepad works too.
+
+**The mouse** is the two paddles : across for one, up and down for the other, with its buttons. The menu can turn that off.
+
+## The menu
+
+Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic20.cfg`, which is in `/vic20` on the board.
+
+- **RESTORE key** presses it, for a keyboard that hasn't got a Page Down.
+- **Player** is the tape's PLAY button. Left rewinds it.
+- **Drive 8 is** a 1541, as slow as one, or "Fast". Games with their own loaders need the 1541. It is only for a D64 or G64.
+- **Display** (the board) is 50Hz or 60Hz. A PAL VIC-20 scrolls smoothly only at 50Hz, but not every monitor shows it. If you don't press RETURN when it asks, it goes back after 15 seconds.
+- **CPU** : "Turbo" gives it all the time that there is. The picture and sound stay as they were. It waits while a tape or the 1541 is turning.
+
+## Saving
+
+`SAVE"NAME",8` saves to the disk or directory in drive 8. Saving to a tape isn't done.
+
+## Controlling it from the PC
+
+`source/scripts/control.py -h` lists what it can do : copy files, start them, press keys, take pictures, read memory and measure. `--port tcp:localhost:6565` is for the PC version, started with `-control`.
