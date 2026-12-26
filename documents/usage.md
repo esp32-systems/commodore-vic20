@@ -82,7 +82,7 @@ Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic2
 
 - **RESTORE key** presses it, for a keyboard that hasn't got a Page Down.
 - **Load and run the tape** restarts, and types what the tape needs. If there isn't one in, it asks for a file. "Memory added" stays as you set it, unless the tape's name says.
-- **Tapes load** : "Fast" is as fast as it can be. "Real" is as slow as one.
+- **Tapes load** : "Fast" gives LOAD what it wants at once, and is as fast as it can be for a game with its own loader. "Real" is as slow as one.
 - **Player** is the tape's PLAY button. Left rewinds it.
 - **Drive 8 is** a 1541, as slow as one, or "Fast". Games with their own loaders need the 1541. It is only for a D64 or G64.
 - **The 1541 loads** : "Quick LOAD" is as it starts. The 1541 opens the file, and the rest comes straight from the D64. Games' own loaders are still as slow as they were : "Quick, flat out" makes everything as fast as it can be while the drive is in use, music too. "As a real one" changes nothing.

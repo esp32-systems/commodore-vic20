@@ -4,7 +4,7 @@
 
 - **LOAD from the 1541 is quick** : the drive finds the file and opens it, and the rest is copied from the D64 in no time. "The 1541 loads" in the menu, and `-slowdrive`, make it a real one's speed.
 - **Everything can run flat out while the 1541 is used** ("Quick, flat out"), for games with their own loaders.
-- **Tapes load faster** : everything is flat out while one turns, about 4 times real speed on the board, and seconds on the PC. "Tapes load" in the menu has "Real" too.
+- **LOAD from a tape takes seconds**, as the KERNAL is given its blocks straight from the `.tap`. For games with loaders of their own, everything goes flat out while the tape turns. "Tapes load" in the menu has "Real" too.
 - **`control.py tape <file>` puts the tape in** : it took every name for a number, and did nothing.
 - **What the menu types waits until RETURN is let go.** Held a moment too long, it came after each letter.
 - **"Load and run the tape" in the menu** runs the one that is in, and only asks for one if there is none.

@@ -24,6 +24,7 @@
 #include "common_module.h"
 #include "storage_module.h"
 #include "vic20_module.h"
+#include "cbmtape.h"
 
 #define HEADER          (20)
 #define BUFFER          (1024)
@@ -201,6 +202,36 @@ void KEEPINRAM(TAPMotor)(bool on,int64_t now) {
 }
 
 void TAPPlay(bool on) { isPlaying = on && file >= 0;_Moving(MCHNow()); }
+
+static int32_t _NextWave(void) {
+    const int32_t a = _NextHalf(),b = (a == 0) ? 0 : _NextHalf();
+    return (b == 0) ? 0 : a + b;
+}
+static long _Tell(void) { return position; }
+static void _Seek(long at) {
+    FSSeek(file,HEADER + at);
+    bufferAt = bufferSize = 0;position = at;secondHalf = 0;
+}
+
+/**
+ * @brief      Read the KERNAL's next block at once.
+ *
+ * @param[in]  wanted   How many bytes it must have
+ * @param[in]  exactly  Pass over those that don't have just that many
+ *
+ * @return     How many bytes. 0 if there isn't one, and the tape is where it was
+ */
+int TAPReadBlock(uint8_t *to,int most,int wanted,bool exactly) {
+    static const CBMTAPE tape = { _NextWave,_Tell,_Seek,122,168,260 };
+    if (file < 0 || !isPlaying || recording) return 0;
+    const long was = position;
+    int count;
+    secondHalf = 0;
+    do count = CBTReadBlock(&tape,to,most); while (count != 0 && exactly && count != wanted);
+    if (count >= wanted) { stoppedWith = 0;if (flipAt != NEVER) flipAt = MCHNow() + MCH_CLOCK / 30;return count; }
+    _Seek(was);
+    return 0;
+}
 
 void TAPRewind(void) {
     TAPPlay(false);

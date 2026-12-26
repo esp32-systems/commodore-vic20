@@ -150,6 +150,7 @@ void TAPRewind(void);
 int TAPPosition(void);                                                              // Percent
 void TAPMotor(bool on,int64_t now);
 bool TAPIsTurning(void);
+int TAPReadBlock(uint8_t *to,int most,int wanted,bool exactly);                     // The KERNAL's next, at once
 int64_t TAPNext(void);                                                              // When its line next changes
 bool TAPRun(int64_t now);                                                           // Up to now. What the line is
 

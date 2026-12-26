@@ -13,7 +13,7 @@
 - Memory that isn't there reads as its address's high byte, which is what is mostly left on the bus. A real one can differ.
 - The paddles are the mouse, so are quicker than real ones.
 - The disk drive and tape make no noise.
-- **A long tape takes minutes on the board.** Everything goes flat out while it turns, but that is only about 4 times real speed there : Punchy, 730K, takes over 2 minutes. On the PC it takes seconds.
+- LOAD from a tape takes seconds : the KERNAL is given its blocks at once (Punchy, 730K : 3 seconds on the board). **A game with a tape loader of its own** still takes minutes there. Everything goes flat out while the tape turns, but that is only about 4 times real speed. On the PC it takes seconds.
 - LOAD from a D64 is quick. Games' own loaders are as slow as they were, or with "Quick, flat out" a little faster.
 - How loud each voice is, is a curve like what was measured from a real one, and not the same.
 

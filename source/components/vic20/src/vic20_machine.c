@@ -19,7 +19,11 @@
 //      tape. CA2 is the serial bus's clock and CB2 its data.
 //
 
+#include <stdlib.h>
 #include <string.h>
+#ifndef RUNTIME
+#include "esp_heap_caps.h"
+#endif
 #include "common_module.h"
 #include "vic20_module.h"
 #include "drives_module.h"
@@ -190,6 +194,58 @@ static bool _QuickLoad(void) {
     return true;
 }
 
+// *******************************************************************************************
+//
+//                                      Quick tapes
+//
+//      The KERNAL reads a header or a file's data with the same routine. Where it is about to start (PLAY is down, and $C1
+//      to $AE is where it goes), the block is taken straight from the .tap, and it goes on from where it has finished with
+//      the tape. Programs with loaders of their own don't come here.
+//
+// *******************************************************************************************
+
+#define K_TAPE_READ     (0xF8CE)                                                    // SEI
+#define K_TAPE_STOP     (0xFCCF)                                                    // Turns off the motor, and puts the VIAs back
+#define K_TAPE_DONE     (0xF957)                                                    // Its end, for the return from that
+#define TAPE_BUFFER     (192)
+#define MOST_BLOCK      (0x10000)
+
+static bool _QuickTape(void) {
+    const int start = MCHPeek(0xC1) | (MCHPeek(0xC2) << 8),wanted = (MCHPeek(0xAE) | (MCHPeek(0xAF) << 8)) - start;
+    const bool isBuffer = start == (MCHPeek(0xB2) | (MCHPeek(0xB3) << 8)) && wanted == TAPE_BUFFER;
+    if (!MCHGetTapesFast() || wanted <= 0) return false;
+    #ifdef RUNTIME
+    uint8_t *data = malloc(MOST_BLOCK);
+    #else
+    uint8_t *data = heap_caps_malloc(MOST_BLOCK,MALLOC_CAP_SPIRAM);
+    #endif
+    if (data == NULL) return false;
+    const bool ok = TAPReadBlock(data,MOST_BLOCK,wanted,isBuffer) > 0;
+    if (ok) {
+        uint8_t status = 0;
+        for (int i = 0;i < wanted;i++) if (MCHPeek(0x93) == 0) _Store(start + i,data[i]); else if (MCHPeek(start + i) != data[i]) status = 0x10;
+        MCHPoke(0x90,MCHPeek(0x90) | status);
+        MCHPoke(0xC0,1);                                                            // (The motor is the program's to turn on, not the button's.)
+        MCHPoke(0x100 + cpu.s--,(K_TAPE_DONE - 1) >> 8);MCHPoke(0x100 + cpu.s--,(K_TAPE_DONE - 1) & 0xFF);
+        cpu.p &= ~M65_P_C;
+        cpu.pc = K_TAPE_STOP;
+    }
+    free(data);
+    return ok;
+}
+
+static bool _TapeTrapped(void) {
+    if (cpu.pc != K_TAPE_READ || MCHPeek(cpu.pc) != MCH_K_JAM) return false;
+    cpu.jammed = false;
+    if (!_QuickTape()) { cpu.pc++;cpu.p |= M65_P_I; }                               // SEI, which was there
+    return true;
+}
+
+static void _CatchTape(void) {                                                      // If it is the KERNAL that this knows
+    uint8_t *const p = &mchMemory[K_TAPE_READ];
+    if (p[0] == 0x78 && p[1] == 0xA9 && p[3] == 0x85 && p[4] == 0xAA && mchMemory[K_TAPE_STOP] == 0x08) p[0] = MCH_K_JAM;
+}
+
 /**
  * @brief      The CPU has jammed at LOAD's loop.
  */
@@ -221,6 +277,7 @@ static void _Look1541(void) {
     if (!wanted) D41Destroy();
     DRVPatch(!D41Exists());
     _CatchLoad(D41Exists());
+    _CatchTape();
 }
 
 void MCHDiskChanged(void) {
@@ -348,7 +405,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         #endif
         running = false;
         if (used == 0) { clock = to;break; }                                        // The debugger has it stopped, and it is being closed.
-        if (__builtin_expect(cpu.jammed,0) && !_LoadTrapped()) DRVTrap();                              // (The KERNAL wants a drive.)
+        if (__builtin_expect(cpu.jammed,0) && !_LoadTrapped() && !_TapeTrapped()) DRVTrap();                              // (The KERNAL wants a drive.)
         MCHGetStatistics()->cycles += used;
         const int total = over + used;
         if (rate == 1) { clock += total;over = 0; } else { clock += total / rate;over = total % rate; }
