@@ -83,7 +83,7 @@ bool MCHUpdate(void) {
     const uint64_t now = COMClockMicroseconds();
     bool draw = true;
     static bool wasDrive = false;                                                   // Flat out while the 1541 is used, if that is wanted
-    const bool isDrive = (MCHGet1541Loading() == MCH_LOAD_FLAT_OUT && D41IsBusy()) || (tapesFast && TAPIsTurning() && TAPPosition() < 100);
+    const bool isDrive = (MCHGet1541Loading() == MCH_LOAD_FLAT_OUT && D41IsBusy()) || (tapesFast && MCHTapeIsWanted());
     if (wasDrive && !isDrive) _StartAgain();
     wasDrive = isDrive;
     const int times = isDrive ? 0 : speed;

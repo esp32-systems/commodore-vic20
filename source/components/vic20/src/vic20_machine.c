@@ -296,12 +296,23 @@ bool MCHGetReal1541(void) { return real1541; }
 /**
  * @brief      The VIC is at $9000, VIA 1 where bit 4 is set, and VIA 2 where bit 5 is.
  */
+//
+//      The KERNAL turns the motor on when PLAY is pressed, though nothing is loading. If it all went flat out then, the tape
+//      would be over in seconds. So it only does if a program has the tape's interrupt on, or keeps looking for it.
+//
+#define TAPE_FLAG       (0x02)                                                      // VIA 2's CA1
+#define ENOUGH_READS    (50)                                                        // Of its flags, in a frame. The KERNAL has a few
+static int flagReads = 0;
+static bool tapeWanted = false;
+bool MCHTapeIsWanted(void) { return tapeWanted && TAPIsTurning() && TAPPosition() < 100; }
+static void _LookAtTape(void) { tapeWanted = (via2.ier & TAPE_FLAG) != 0 || flagReads >= ENOUGH_READS;flagReads = 0; }
+
 static __attribute__((noinline)) uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
     const int64_t now = _Now(left);
     uint8_t d = 0xFF;
     if (!(a & 0x130)) return VICRead(a & 15,(int)(now - lineStart));
     if (a & 0x10) { if ((a & 15) == VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsA(now);d &= VIARead(&via1,a & 15,now); }
-    if (a & 0x20) { if ((a & 15) <= VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsKeys(now);d &= VIARead(&via2,a & 15,now); }
+    if (a & 0x20) { if ((a & 15) == VIA_IFR) flagReads++;if ((a & 15) <= VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsKeys(now);d &= VIARead(&via2,a & 15,now); }
     if (running) {
         const uint8_t was = cpu.lines;
         _Interrupts(now);
@@ -438,6 +449,7 @@ int MCHGetBlocks(void) { return nextBlocks; }
  * @param[in]  draw  Show it
  */
 void KEEPINRAM(MCHRunFrame)(bool draw) {
+    _LookAtTape();
     static bool wasRestore = false;
     KEYUpdate();
     if (KEYRestore() != wasRestore) { wasRestore = !wasRestore;VIASetControlLine(&via1,VIA_CA1,!wasRestore,clock); }

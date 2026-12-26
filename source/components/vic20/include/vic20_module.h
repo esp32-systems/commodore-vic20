@@ -68,6 +68,7 @@ void MCHSet1541Loading(int how);                                                
 int MCHGet1541Loading(void);
 void MCHSetTapesFast(int on);                                                       // Flat out while a tape turns, or as slow as a real one
 int MCHGetTapesFast(void);
+bool MCHTapeIsWanted(void);                                                         // It is turning, and a program is reading it
 void MCHDiskChanged(void);                                                          // What is in drive 8 is something else
 uint8_t MCHPeek(uint16_t a);                                                        // As the CPU sees it, but not the chips
 void MCHPoke(uint16_t a,uint8_t d);
