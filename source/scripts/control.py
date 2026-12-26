@@ -106,7 +106,7 @@ class Link:
                     self._Receive()
                     self.lastReply = time.time()
                     return
-        raise ControlError("The Commodore 128 does not answer : is the emulator running ?")
+        raise ControlError("The VIC-20 does not answer : is the emulator running ?")
 
     #
     #       Send a command, return the reply after OK (or raise its error).

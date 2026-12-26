@@ -55,7 +55,13 @@ static float levels[LEVELS];
 static float smoothBy,steadyBy;
 
 static void KEEPINRAM(_Put)(int reg,uint8_t d,int64_t now) {
-    while (in - GET(out) >= EVENTS) { if (MCHGetSpeed() != 1) return; }
+    static uint8_t last[16];
+    if (reg == RESET_EVENT) memset(last,0,sizeof(last));
+    else { if (last[reg & 15] == d) return; last[reg & 15] = d; }
+    while (in - GET(out) >= EVENTS) {
+        if (MCHGetSpeed() != 1) { last[reg & 15] = ~d;return; }                     // (Lost, so the next counts whatever it is.)
+        SET(machineTime,(uint32_t)now);                                             // Core 1 plays only as far as this, so without it they would wait for ever.
+    }
     events[in % EVENTS] = (EVENT){ (uint32_t)now,reg,d };
     SET(in,in + 1);
 }
