@@ -104,7 +104,7 @@ void DBGDrawScreen(void) {
 
     struct { const char *name;int value,digits; } registers[] = {                    // Registers
         { "A",cpu.a,2 },{ "X",cpu.x,2 },{ "Y",cpu.y,2 },{ "SP",0x100 + cpu.s,4 },{ "PC",cpu.pc,4 },
-        { "NMI",dbgPeek(0xFFFA) + dbgPeek(0xFFFB) * 256,4 },{ "IRQ",dbgPeek(0xFFFE) + dbgPeek(0xFFFF) * 256,4 }
+        { "NMI",dbgPeek(0xFFFA) + dbgPeek(0xFFFB) * 256,4 },{ "RST",dbgPeek(0xFFFC) + dbgPeek(0xFFFD) * 256,4 },{ "IRQ",dbgPeek(0xFFFE) + dbgPeek(0xFFFF) * 256,4 }
     },*regs = registers;
     for (int i = 0;i < 8;i++) {
         snprintf(buffer,sizeof(buffer),"%0*X",regs[i].digits,(unsigned)regs[i].value);

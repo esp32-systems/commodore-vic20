@@ -1120,6 +1120,7 @@ int DRVFirstAddress(int drive) {
     return address;
 }
 
+bool DRVIsImage(int drive) { return units[drive].inImage; }
 bool DRVIs1541Disk(int drive) { return units[drive].inImage && (units[drive].image.type == IMG_D64 || units[drive].image.type == IMG_G64); }
 
 /**

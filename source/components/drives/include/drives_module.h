@@ -55,6 +55,7 @@ void DRVPatch(bool on);                                                         
 bool DRVTrap(void);                                                                 // The 6502 jammed : was it one of those ?
 void DRVReset(void);
 bool DRVInsert(int drive,const char *path);                                         // An image, or a directory (NULL : the top)
+bool DRVIsImage(int drive);                                                         // Or a directory
 int DRVFirstAddress(int drive);                                                     // Where the first program on a disk is loaded, or 0
 bool DRVIs1541Disk(int drive);                                                      // A D64 or G64
 const char *DRVWhere(int drive);                                                    // An image, or a directory (ending in /)

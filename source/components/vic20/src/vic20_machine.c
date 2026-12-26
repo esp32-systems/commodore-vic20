@@ -275,6 +275,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         const int used = CPUExecute(budget);
         #endif
         running = false;
+        if (used == 0) { clock = to;break; }                                        // The debugger has it stopped, and it is being closed.
         if (__builtin_expect(cpu.jammed,0)) DRVTrap();                              // (The KERNAL wants a drive.)
         MCHGetStatistics()->cycles += used;
         const int total = over + used;

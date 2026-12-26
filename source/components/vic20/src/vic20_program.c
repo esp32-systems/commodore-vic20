@@ -37,6 +37,7 @@ static struct { char where[FS_MAXFILENAMESIZE+1];uint8_t *data;int size;uint16_t
 static uint8_t *program = NULL;                                                     // Waiting for BASIC
 static int programSize = 0;
 static const char *typing = NULL;                                                   // What to type then
+static int startAt = 0;                                                             // What to SYS instead, or 0
 static int readyFrames = 0;
 
 static void *_Allocate(int size) {
@@ -139,7 +140,7 @@ bool CARInsert(const char *path) {
 //
 // *******************************************************************************************
 
-void PRGCancel(void) { free(program);program = NULL;typing = NULL;readyFrames = 0; }
+void PRGCancel(void) { free(program);program = NULL;typing = NULL;readyFrames = startAt = 0; }
 
 static bool _IsType(const char *name,const char *types) {
     const char *type = strrchr(name,'.');
@@ -204,6 +205,7 @@ bool PRGRun(const char *name,const uint8_t *data,int size) {
     if (program == NULL) return false;
     memcpy(program,data,size);programSize = size;
     typing = "run\n";
+    for (const char *p = name;*p != '\0';p++) if (strncasecmp(p,"[sys ",5) == 0) startAt = atoi(p + 5);// A name can say.
     _Empty();
     _ChooseMemory(name,address);
     MCHReset();
@@ -227,9 +229,28 @@ bool PRGRunFile(const char *path) {
         return true;
     }
     uint8_t *data = _ReadAll(path,&size);
+    const char *slash = strrchr(path,'/');
+    if (slash != NULL && !DRVIsImage(0)) {
+        char directory[FS_MAXFILENAMESIZE+1];
+        snprintf(directory,sizeof(directory),"%.*s",(slash == path) ? 1 : (int)(slash - path),path);// Drive 8 is where it is, for its other files.
+        DRVInsert(0,directory);
+    }
     const bool ok = data != NULL && PRGRun(path,data,size);
     free(data);
     return ok;
+}
+
+/**
+ * @brief      Work out where each of a program's lines says that the next one is, as LOAD does. A file can have them wrong.
+ */
+static void _LinkLines(int at) {
+    while (at < 0x7F00 && mchMemory[at + 1] != 0) {
+        int next = at + 4;
+        while (next < 0x7FFF && mchMemory[next] != 0) next++;
+        next++;
+        mchMemory[at] = next;mchMemory[at + 1] = next >> 8;
+        at = next;
+    }
 }
 
 /**
@@ -242,15 +263,17 @@ void PRGFrame(void) {
     if (program != NULL) {
         const int address = program[0] | (program[1] << 8),end = address + programSize - 2;
         const int start = mchMemory[0x2B] | (mchMemory[0x2C] << 8);
-        const bool isBASIC = (address & 0xFF) == 1;                                 // (BASIC moves one that is for somewhere else, but not its links.)
+        const bool isBASIC = (address & 0xFF) == 1;                                 // (BASIC moves one that is for somewhere else.)
         const int at = isBASIC ? start : address;
         for (int i = 0;i < programSize - 2;i++) if (at + i < 0x8000) mchMemory[at + i] = program[i + 2];
         const int last = at + programSize - 2;
         for (int p = 0x2D;p <= 0x31 && isBASIC;p += 2) { mchMemory[p] = last;mchMemory[p + 1] = last >> 8; }
         mchMemory[0xAE] = last;mchMemory[0xAF] = last >> 8;
-        if (isBASIC && start != address) KEYType("sys 50483\nrun\n");               // (Which works out its links)
-        else if (isBASIC) KEYType(typing);
-        else { static char text[16];snprintf(text,sizeof(text),"sys%d\n",address);KEYType(text); }
+        mchMemory[0xBA] = 8;                                                        // (The drive it came from : some load their next part from it.)
+        static char text[16];
+        if (isBASIC) _LinkLines(start); else if (startAt == 0) startAt = address;
+        snprintf(text,sizeof(text),"sys%d\n",startAt);
+        KEYType((startAt != 0) ? text : typing);
         LOG("Loaded at $%04X, to $%04X",at,end);
     } else {
         KEYType(typing);
