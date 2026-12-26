@@ -1,0 +1,17 @@
+  -pal -ntsc            50Hz, or 60Hz
+  -memory <n>           memory added : 0, 3, 8, 16, 24 or 32 (24 and 3), in K
+  -start <file>         a program, cartridge, tape or disk, on the storage : started
+  -load <file>          the same, but from the PC (a program or a cartridge)
+  -cart <file>          a cartridge, on the storage. One in pieces has several of these
+  -tape <file>          a tape (.tap), on the storage. LOAD finds it playing
+  -8 -9 -10 -11 <what>  what is in that drive : a D64, D71, D81 or G64, or a directory, on the storage
+  -fastdrive            drive 8 isn't a 1541, so is faster
+  -turbo                the CPU as fast as there is time for
+  -speed <n>            run at n times the speed, 1-16 ; 0 is flat out
+  -frames <n>           run for n frames, then close
+  -screenshot <file>    save the display (a PPM file on the PC) when it closes
+  -dump <file>          save the 64K when it closes
+  -debug                start stopped, in the debugger (Scroll Lock)
+  -type <text>          type this once BASIC is ready. \n is RETURN
+
+Example : vic20 -storage mycard -start game.prg

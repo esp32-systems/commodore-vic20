@@ -1,0 +1,367 @@
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Name :      vic20_machine.c
+//      Purpose :   The VIC-20 : its memory, what the chips are joined to, and a frame of it.
+//      Date :      26th December 2026
+//      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+//
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      clock is in cycles of the computer's clock, which the 6502, the VIC and both VIAs all have. The CPU does one in each, or more
+//      in turbo. It runs up to the next time something else could happen, and a chip it then uses is told the time to the cycle.
+//
+//      All of memory is in one 64K. What isn't there has its address's high half in it, and can't be written, so nothing need be
+//      looked up to read it. $9000 to $93FF are the chips.
+//
+//      VIA 1's interrupt is the NMI : RESTORE (CA1) and the user port. VIA 2's is the IRQ : its timer 1 is BASIC's clock, and CA1 the
+//      tape. CA2 is the serial bus's clock and CB2 its data.
+//
+
+#include <string.h>
+#include "common_module.h"
+#include "vic20_module.h"
+#include "drives_module.h"
+#include "drive1541_module.h"
+#include "sound_module.h"
+#ifdef CPU_DEBUGGER
+#include "cpu_debugger.h"
+#endif
+
+#define TURBO_LEAST     (2)                                                         // CPU cycles in each of the clock's
+#define TURBO_MOST      (64)
+
+uint8_t mchMemory[0x10000];
+M65STATE cpu;
+VIA via1,via2;
+
+static bool canWrite[64];                                                           // Each 1K
+static uint8_t kernals[2][0x2000];                                                  // PAL's and NTSC's
+static const uint8_t *rom1541;
+static int blocks = 0,nextBlocks = 0;
+
+static int64_t clock = 0,lineStart = 0,frameStart = 0;                              // Cycles
+static int rate = 1,over = 0;                                                       // over : CPU cycles done past clock
+static int turboRate = TURBO_LEAST;
+static bool turbo = false,running = false;
+static int budget = 0;                                                              // Of this run of the CPU
+static int line = 0;                                                                // Of the picture
+static bool isFrameOver = false;                                                    // It has gone on to the next one
+
+int64_t MCHNow(void) { return clock; }
+int MCHFrameCycle(void) { return (int)(clock - frameStart); }
+
+void MCHSetTurbo(bool on) { turbo = on; }
+bool MCHGetTurbo(void) { return turbo; }
+static inline bool _IsTurbo(void) { return turbo && !D41IsBusy() && !TAPIsTurning(); }
+
+/**
+ * @brief      After a frame : change turbo's speed for what is left of the time.
+ *
+ * @param[in]  taken  Microseconds the frame took, and
+ * @param[in]  most   what it can take
+ */
+void MCHAdjustTurbo(int taken,int most) {
+    if (!_IsTurbo() || taken <= 0) return;
+    int better = turboRate * most / taken;
+    if (better > turboRate + 1) better = turboRate + 1;                             // Slowly up, but straight down.
+    turboRate = (better < TURBO_LEAST) ? TURBO_LEAST : (better > TURBO_MOST) ? TURBO_MOST : better;
+}
+
+/**
+ * @return     The time, when an instruction uses a chip.
+ */
+static inline __attribute__((always_inline)) int64_t _Now(int left) {
+    if (!running) return clock;
+    const int done = over + budget - left - 1;
+    return clock + ((rate == 1) ? done : done / rate);
+}
+
+// *******************************************************************************************
+//
+//                                  What the VIAs are joined to
+//
+// *******************************************************************************************
+
+/**
+ * @return     What the computer pulls low on the serial bus, by its own line being high
+ */
+static uint8_t KEEPINRAM(_Pulled)(int64_t now) {
+    return (((via1.orA | ~via1.ddrA) & 0x80) ? D41_ATN : 0) | (VIAGetControlLine(&via2,VIA_CA2,now) ? D41_CLOCK : 0) |
+           (VIAGetControlLine(&via2,VIA_CB2,now) ? D41_DATA : 0);
+}
+
+/**
+ * @brief      VIA 1's port A : the serial bus, the joystick but for right, and whether the tape's buttons are down.
+ */
+static void KEEPINRAM(_InputsA)(int64_t now) {
+    const uint8_t joystick = KEYGetJoystick();
+    const uint8_t low = D41Exists() ? D41GetBus(now) : _Pulled(now);
+    uint8_t in = 0xFF;
+    if (low & D41_CLOCK) in &= ~0x01;
+    if (low & D41_DATA) in &= ~0x02;
+    if (joystick & JOY_UP) in &= ~0x04;
+    if (joystick & JOY_DOWN) in &= ~0x08;
+    if (joystick & JOY_LEFT) in &= ~0x10;
+    if (joystick & JOY_FIRE) in &= ~0x20;
+    if (TAPIsPlaying()) in &= ~0x40;
+    VIASetPortInputs(&via1,VIA_PORT_A,in,now);
+}
+
+/**
+ * @brief      VIA 2's ports : the keyboard, which can be read either way round, and right on the joystick.
+ */
+static void KEEPINRAM(_InputsKeys)(int64_t now) {
+    const uint8_t outB = (via2.orB | ~via2.ddrB) & ((KEYGetJoystick() & JOY_RIGHT) ? 0x7F : 0xFF),outA = via2.orA | ~via2.ddrA;
+    VIASetPortInputs(&via2,VIA_PORT_A,KEYReadA(outB),now);
+    VIASetPortInputs(&via2,VIA_PORT_B,KEYReadB(outA) & ((KEYGetJoystick() & JOY_RIGHT) ? 0x7F : 0xFF),now);
+}
+
+/**
+ * @brief      After a VIA is written : the serial bus, and the tape's motor, which is on when its line is low.
+ */
+static void KEEPINRAM(_Outputs)(int64_t now) {
+    static uint8_t bus = 0xFF;
+    const uint8_t lines = _Pulled(now);
+    if (lines != bus || !running) { bus = lines;D41SetBus(lines,now); }
+    TAPMotor(!VIAGetControlLine(&via1,VIA_CA2,now),now);
+}
+
+static void KEEPINRAM(_Interrupts)(int64_t now) {
+    static bool was1 = false;
+    const bool is1 = VIAInterrupt(&via1,now);
+    if (is1 && !was1) M65NMI(&cpu);                                                 // (The NMI is only an edge.)
+    was1 = is1;
+    M65SetIRQ(&cpu,VIAInterrupt(&via2,now));
+}
+
+void MCHPressNMI(void) { VIASetControlLine(&via1,VIA_CA1,false,clock);VIASetControlLine(&via1,VIA_CA1,true,clock);_Interrupts(clock); }
+
+// *******************************************************************************************
+//
+//                                          The 1541
+//
+// *******************************************************************************************
+
+static bool real1541 = true;
+
+/**
+ * @brief      There is one if there is a disk image in drive 8. If not, the KERNAL's routines are caught, and drives 8 to 11
+ *             are DRVTrap()'s.
+ */
+static void _Look1541(void) {
+    const char *disk = DRVWhere(0);
+    const bool wanted = real1541 && rom1541 != NULL && disk[0] != '\0' && disk[strlen(disk) - 1] != '/' && DRVIs1541Disk(0);
+    if (wanted && !D41Exists()) { if (D41Insert(disk) && !D41Create(rom1541,clock)) LOG("There is no memory for a 1541"); }
+    if (!wanted) D41Destroy();
+    DRVPatch(!D41Exists());
+}
+
+void MCHDiskChanged(void) {
+    if (D41Exists() && DRVIs1541Disk(0)) { D41Insert(DRVWhere(0));return; }
+    _Look1541();
+}
+void MCHSetReal1541(bool on) { real1541 = on;_Look1541(); }
+bool MCHGetReal1541(void) { return real1541; }
+
+// *******************************************************************************************
+//
+//                                      $9000 to $93FF
+//
+// *******************************************************************************************
+
+/**
+ * @brief      The VIC is at $9000, VIA 1 where bit 4 is set, and VIA 2 where bit 5 is.
+ */
+static __attribute__((noinline)) uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
+    const int64_t now = _Now(left);
+    uint8_t d = 0xFF;
+    if (a & 0x10) { if ((a & 15) == VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsA(now);d &= VIARead(&via1,a & 15,now); }
+    if (a & 0x20) { if ((a & 15) <= VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsKeys(now);d &= VIARead(&via2,a & 15,now); }
+    if (!(a & 0x130)) d = VICRead(a & 15,(int)(now - lineStart));
+    if (running) { _Interrupts(now);M65Stop(&cpu); }
+    return d;
+}
+
+/**
+ * @brief      On to the next line. An instruction can write to the VIC in the first cycles of it, before the CPU stops.
+ */
+static void KEEPINRAM(_EndLine)(void) {
+    VICEndLine();VIDEndLine(line);
+    lineStart += MCH_LINE;
+    if (++line == MCH_LINES) { line = 0;frameStart = lineStart;isFrameOver = true;VICStartFrame(); }
+    VICStartLine(line);
+}
+
+static __attribute__((noinline)) void KEEPINRAM(_WriteChip)(uint16_t a,uint8_t d,int left) {
+    const int64_t now = _Now(left);
+    if (!(a & 0x130)) {
+        if (now - lineStart >= MCH_LINE) _EndLine();
+        if ((a & 15) >= 10 && (a & 15) <= 14) AUDWrite(a & 15,d,now);
+        VICWrite(a & 15,d,(int)(now - lineStart));
+        return;
+    }
+    if (a & 0x10) VIAWrite(&via1,a & 15,d,now);
+    if (a & 0x20) VIAWrite(&via2,a & 15,d,now);
+    _Outputs(now);_Interrupts(now);
+    if (running) M65Stop(&cpu);
+}
+
+uint8_t MCHReadIO(uint16_t a) { return _ReadChip(a,0); }
+void MCHWriteIO(uint16_t a,uint8_t d) { _WriteChip(a,d,0); }
+uint8_t MCHPeek(uint16_t a) { return mchMemory[a]; }
+void MCHPoke(uint16_t a,uint8_t d) { mchMemory[a] = d; }
+
+// *******************************************************************************************
+//
+//                                          The CPU
+//
+// *******************************************************************************************
+
+#define ALWAYS static inline __attribute__((always_inline))
+#define IS_CHIP(a)      (((a) & 0xFC00) == 0x9000)
+
+ALWAYS uint8_t _Read(uint16_t a,int left) { return __builtin_expect(IS_CHIP(a),0) ? _ReadChip(a,left) : mchMemory[a]; }
+
+static __attribute__((noinline)) void KEEPINRAM(_WriteOther)(uint16_t a,uint8_t d,int left) {
+    if (IS_CHIP(a)) _WriteChip(a,d,left);
+    else if ((a & 0xFC00) == 0x9400) mchMemory[a] = d | 0xF0;                       // The colours, of four bits
+}
+ALWAYS void _Write(uint16_t a,uint8_t d,int left) {
+    if (__builtin_expect(canWrite[a >> 10],1)) mchMemory[a] = d; else _WriteOther(a,d,left);
+}
+ALWAYS void _WriteBoth(uint16_t a,uint8_t old,uint8_t d,int left) {
+    if (__builtin_expect(canWrite[a >> 10],1)) { mchMemory[a] = d;return; }
+    if (IS_CHIP(a)) _WriteOther(a,old,left + 1);
+    _WriteOther(a,d,left);
+}
+
+#define M65_CPU                     cpu
+#define M65_NAME(n)                 CPU##n
+#define M65_READ(a,left)            _Read(a,left)
+#define M65_WRITE(a,d,left)         _Write(a,d,left)
+#define M65_WRITE_RMW(a,o,d,left)   _WriteBoth(a,o,d,left)
+#define M65_FETCH(a)                (mchMemory[a])
+#include "m65_execute.h"
+
+/**
+ * @return     When something could happen next. It can be sooner than it does.
+ */
+static int64_t KEEPINRAM(_Next)(int64_t to) {
+    int64_t next = to;
+    const int64_t a = clock + VIACyclesToInterrupt(&via1,clock),b = clock + VIACyclesToInterrupt(&via2,clock),c = TAPNext();
+    if (a < next) next = a;
+    if (b < next) next = b;
+    if (c < next) next = c;
+    return (next <= clock) ? clock + 1 : next;
+}
+
+/**
+ * @brief      Run the CPU up to a time. It can go a few cycles past it.
+ */
+static void KEEPINRAM(_RunTo)(int64_t to) {
+    while (clock < to) {
+        const int64_t next = _Next(to);
+        budget = (int)(next - clock) * rate - over;
+        running = true;
+        #ifdef CPU_DEBUGGER
+        const int used = DBGExecute(budget);
+        #else
+        const int used = CPUExecute(budget);
+        #endif
+        running = false;
+        if (__builtin_expect(cpu.jammed,0)) DRVTrap();                              // (The KERNAL wants a drive.)
+        MCHGetStatistics()->cycles += used;
+        const int total = over + used;
+        if (rate == 1) { clock += total;over = 0; } else { clock += total / rate;over = total % rate; }
+        if (clock >= TAPNext()) VIASetControlLine(&via2,VIA_CA1,TAPRun(clock),clock);
+        _Interrupts(clock);
+    }
+}
+
+// *******************************************************************************************
+//
+//                                          Running
+//
+// *******************************************************************************************
+
+//
+//      The 6561 and the 6560. A PAL television shows 288 lines of 52 microseconds, and an NTSC one 240 of 52.6.
+//
+static const MCHTIMING timings[2] = { { 1108405,71,312,32,16,240,24,288 },{ 1022727,65,261,31,0,216,21,240 } };
+MCHTIMING mchTiming = { 1108405,71,312,32,16,240,24,288 };
+static int hertz = 50;
+
+void MCHSetHertz(int n) { hertz = (n == 60) ? 60 : 50; }
+int MCHGetHertz(void) { return hertz; }
+void MCHSetBlocks(int n) { nextBlocks = n & 31; }
+int MCHGetBlocks(void) { return nextBlocks; }
+
+/**
+ * @brief      Run a frame.
+ *
+ * @param[in]  draw  Show it
+ */
+void KEEPINRAM(MCHRunFrame)(bool draw) {
+    static bool wasRestore = false;
+    KEYUpdate();
+    if (KEYRestore() != wasRestore) { wasRestore = !wasRestore;VIASetControlLine(&via1,VIA_CA1,!wasRestore,clock); }
+    if (KEYGetJoystick() & JOY_FIRE) VICLightPen(0);                                // (The fire button is the light pen's line.)
+    const int now = _IsTurbo() ? turboRate : 1;
+    if (now != rate) { rate = now;over = 0; }
+    VIDStartFrame(draw);
+    isFrameOver = false;
+    while (!isFrameOver) {
+        const int64_t end = lineStart + MCH_LINE;
+        _RunTo(end);
+        if (lineStart < end) _EndLine();
+        D41Advance(clock);
+    }
+    D41Update();
+    AUDAdvance(clock);
+    VIDEndFrame();
+}
+
+/**
+ * @brief      Work out what is where. A read of nothing gives what was last on the bus, which is mostly the address's high half.
+ */
+static void _MakeMemory(void) {
+    static const struct { uint16_t at,size; } where[5] = { { 0x0400,0x0C00 },{ 0x2000,0x2000 },{ 0x4000,0x2000 },{ 0x6000,0x2000 },{ 0xA000,0x2000 } };
+    for (int a = 0;a < 0xC000;a++) if (a < 0x8000 || a >= 0x9000) mchMemory[a] = a >> 8;
+    const int cartridge = CARLoad(mchMemory);
+    memset(canWrite,0,sizeof(canWrite));
+    canWrite[0] = canWrite[4] = canWrite[5] = canWrite[6] = canWrite[7] = true;
+    memset(mchMemory,0,0x400);memset(mchMemory + 0x1000,0,0x1000);memset(mchMemory + 0x9400,0xF0,0x400);
+    for (int i = 0;i < 5;i++) {
+        if (!(blocks & (1 << i)) || (cartridge & (1 << i))) continue;
+        memset(mchMemory + where[i].at,0,where[i].size);
+        memset(canWrite + where[i].at / 0x400,true,where[i].size / 0x400);
+    }
+}
+
+void MCHReset(void) {
+    over = 0;rate = 1;blocks = nextBlocks;
+    D41Destroy();                                                                   // (Before the clock it follows changes)
+    if (MCH_LINES != timings[hertz == 60].lines) { mchTiming = timings[hertz == 60];VIDRedraw(); }
+    D41SetClock(MCH_CLOCK);
+    memcpy(mchMemory + 0xE000,kernals[hertz == 60],0x2000);
+    _MakeMemory();
+    AUDReset();VICReset();
+    line = 0;lineStart = frameStart = clock;VICStartFrame();VICStartLine(0);
+    VIAReset(&via1,clock);VIAReset(&via2,clock);
+    for (int line = VIA_CA1;line <= VIA_CB2;line++) { VIASetControlLine(&via1,line,true,clock);VIASetControlLine(&via2,line,true,clock); }
+    DRVReset();_Look1541();_Outputs(clock);
+    CPUReset();
+    #ifdef CPU_DEBUGGER
+    DBGAfterReset();
+    #endif
+}
+
+void MCHSetROMs(const ROMFILE *roms) {
+    memcpy(mchMemory + 0x8000,roms[ROM_CHARACTERS].data,0x1000);
+    memcpy(mchMemory + 0xC000,roms[ROM_BASIC].data,0x2000);
+    memcpy(kernals[0],roms[ROM_KERNAL_PAL].data,0x2000);
+    memcpy(kernals[1],roms[(roms[ROM_KERNAL_NTSC].data != NULL) ? ROM_KERNAL_NTSC : ROM_KERNAL_PAL].data,0x2000);
+    rom1541 = roms[ROM_1541].data;
+}
