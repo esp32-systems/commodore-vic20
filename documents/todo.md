@@ -1,6 +1,4 @@
 # What could still be done
 
-- Recording on a tape.
-- The Mega-Cart and Final Expansion.
-- Interlace.
+- The Mega-Cart and Final Expansion. There was no file of either here to try.
 - Somebody listening to it, and playing with real paddles.

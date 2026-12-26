@@ -36,7 +36,7 @@ Print Screen opens the menu. "Start a file" takes any of these :
 | --- | --- |
 | `.prg` | A program. A cartridge that was saved as one is known by where it goes |
 | `.crt` `.bin` `.rom` | A cartridge |
-| `.tap` | A tape. It is as slow as a real one : "Speed" helps |
+| `.tap` | A tape, to load from or save on. It is as slow as a real one : "Speed" helps |
 | `.d64` `.g64` `.d71` `.d81` | A disk. Its first program is started |
 
 **Memory.** Many games want some added, and others don't work with it. If the file's name has `[8k]` in it, or 3, 16, 24, 32 or 35, that much is given. If not, it is worked out from where the program goes. Only the program knows if it needs more, so if a game doesn't start, change "Memory added" in the menu and use "Restart", or put it in the name.
@@ -87,7 +87,7 @@ Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic2
 
 ## Saving
 
-`SAVE"NAME",8` saves to the disk or directory in drive 8. Saving to a tape isn't done.
+`SAVE"NAME",8` saves to the disk or directory in drive 8. `SAVE"NAME"` saves to the tape, and always goes on its end. The player's button must be down, and it is unless you stopped it. "(make an empty one here)", in the menu's list of tapes, makes a new one. Rewind it to load from it.
 
 ## Controlling it from the PC
 

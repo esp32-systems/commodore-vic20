@@ -2,7 +2,7 @@
 // *******************************************************************************************
 //
 //      Name :      vic20_tape.c
-//      Purpose :   The Datasette, playing .tap files.
+//      Purpose :   The Datasette : playing .tap files, and recording on them.
 //      Date :      26th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
@@ -15,6 +15,9 @@
 //
 //      The tape's line is VIA 2's CA1, so the machine asks when it next changes (TAPNext()), and stops there.
 //
+//      What is saved comes out of VIA 2's port B, bit 3, which is one of the keyboard's lines too. It is recorded when enough of its
+//      changes in a row are as far apart as a tape's are. It goes on the end of the tape, wherever that was, so nothing is lost.
+//
 
 #include <string.h>
 #include <stdio.h>
@@ -25,6 +28,10 @@
 #define HEADER          (20)
 #define BUFFER          (1024)
 #define NO_LENGTH       (20000)                                                     // Version 0's 0
+#define SHORTEST        (150)                                                       // The cycles in a wave that could be a tape's
+#define LONGEST         (3000)
+#define ENOUGH          (64)                                                        // Of those in a row, to start recording
+#define GAP             (50000)                                                     // Before each recording
 #define NEVER           (INT64_MAX)
 
 static int32_t file = -1;
@@ -38,6 +45,8 @@ static bool isPlaying = false,motor = false;
 static bool level = true;
 static int64_t flipAt = NEVER,stoppedWith = 0;
 static int32_t secondHalf = 0;
+static bool canRecord = false,recording = false;
+static int waves = 0;                                                               // That have come one after another
 
 const char *TAPWhere(void) { return where; }
 bool TAPIsPlaying(void) { return isPlaying; }
@@ -73,7 +82,99 @@ static int32_t _NextHalf(void) {
     return n / 2;
 }
 
+// *******************************************************************************************
+//
+//                                         Recording
+//
+// *******************************************************************************************
+
+static void _Flush(void) {
+    if (bufferSize > 0 && FSWrite(file,buffer,bufferSize) != bufferSize) { LOG("Can't write to %s",where);canRecord = false; }
+    size += bufferSize;bufferSize = 0;
+}
+
+static void _Put(uint8_t d) {
+    if (bufferSize == BUFFER) _Flush();
+    buffer[bufferSize++] = d;
+}
+
+static void _PutPulse(int64_t n) {
+    if (tapeClock != 0) n = n * tapeClock / MCH_CLOCK;
+    const int c = (int)((n + 4) / 8);
+    if (c < 256 && c > 0) { _Put(c);return; }
+    _Put(0);
+    if (version > 0) { _Put(n);_Put(n >> 8);_Put(n >> 16); }
+}
+
+static void _PutWave(int64_t n) {
+    if (version == 2) { _PutPulse(n / 2);_PutPulse(n - n / 2); } else _PutPulse(n);
+}
+
+static void _StartRecording(void) {
+    recording = true;flipAt = NEVER;stoppedWith = 0;secondHalf = 0;
+    FSSeek(file,HEADER + size);
+    bufferAt = bufferSize = 0;
+    _PutWave(GAP);
+}
+
+static void _StopRecording(void) {
+    waves = 0;
+    if (!recording) return;
+    recording = false;
+    _Flush();
+    const uint8_t length[4] = { size,size >> 8,size >> 16,size >> 24 };
+    if (FSSeek(file,HEADER - 4) >= 0) FSWrite(file,(uint8_t *)length,4);
+    FSClose(file);                                                                  // So that it is all there, whatever comes next.
+    file = FSOpenMode(where,FSMODE_READ | FSMODE_WRITE);
+    if (file >= 0) FSSeek(file,HEADER + size); else canRecord = false;
+    bufferAt = bufferSize = 0;position = size;
+}
+
+/**
+ * @brief      VIA 2's port B may have changed. A wave is from one rise of its line to the next.
+ */
+void KEEPINRAM(TAPWrite)(bool isHigh,int64_t now) {
+    static uint16_t kept[ENOUGH];                                                   // Until there are enough
+    static bool wasHigh = true;
+    static int64_t risen = 0;
+    if (isHigh == wasHigh) return;
+    wasHigh = isHigh;
+    if (!isHigh) return;
+    const int64_t n = now - risen;
+    risen = now;
+    if (!canRecord || !isPlaying || !motor) return;
+    if (recording) { _PutWave(n);return; }
+    if (n < SHORTEST || n > LONGEST) { waves = 0;return; }
+    kept[waves++] = n;
+    if (waves < ENOUGH) return;
+    _StartRecording();
+    for (int i = 0;i < ENOUGH;i++) _PutWave(kept[i]);
+}
+
+bool TAPIsRecording(void) { return recording; }
+
+/**
+ * @brief      Make an empty tape's file, and put it in.
+ */
+bool TAPCreate(const char *path) {
+    uint8_t header[HEADER] = "C64-TAPE-RAW\1\1";                                   // Version 1, a VIC-20's
+    header[14] = (MCHGetHertz() == 60) ? 1 : 0;
+    const int32_t h = STGIsAvailable() ? FSOpenMode((char *)path,FSMODE_CREATE | FSMODE_WRITE) : -1;
+    if (h < 0) return false;
+    const bool ok = FSWrite(h,header,HEADER) == HEADER;
+    FSClose(h);
+    return ok && TAPInsert(path);
+}
+
+// *******************************************************************************************
+//
+//                                         The player
+//
+// *******************************************************************************************
+
 static void _Moving(int64_t now) {
+    if (!TAPIsTurning()) _StopRecording();
+    if (recording) return;
     const bool isTurning = TAPIsTurning() && file >= 0;
     if (isTurning == (flipAt != NEVER)) return;
     if (isTurning) { flipAt = now + stoppedWith + MCH_CLOCK / 30;return; }          // (The motor takes a while.)
@@ -84,7 +185,11 @@ static void _Moving(int64_t now) {
 bool KEEPINRAM(TAPRun)(int64_t now) {
     while (flipAt <= now) {
         const int32_t n = _NextHalf();
-        if (n == 0) { flipAt = NEVER;isPlaying = false;stoppedWith = 0;LOG("The tape has ended");return true; }
+        if (n == 0) {                                                               // (Its button stays down if it can be recorded on.)
+            flipAt = NEVER;stoppedWith = 0;isPlaying = canRecord;
+            LOG("The tape has ended");
+            return true;
+        }
         level = !level;flipAt += n;
     }
     return level;
@@ -108,9 +213,11 @@ bool TAPInsert(const char *path) {
     uint8_t header[HEADER];
     TAPPlay(false);
     if (file >= 0) FSClose(file);
-    file = -1;where[0] = '\0';size = 0;
+    file = -1;canRecord = false;where[0] = '\0';size = 0;
     if (path[0] == '\0') return true;
-    file = STGIsAvailable() ? FSOpenMode((char *)path,FSMODE_READ) : -1;
+    file = STGIsAvailable() ? FSOpenMode((char *)path,FSMODE_READ | FSMODE_WRITE) : -1;
+    canRecord = file >= 0;
+    if (file < 0 && STGIsAvailable()) file = FSOpenMode((char *)path,FSMODE_READ);
     if (file < 0) return false;
     if (FSRead(file,header,HEADER) != HEADER || memcmp(header + 4,"TAPE-RAW",8) != 0 || header[12] > 2) { FSClose(file);file = -1;return false; }
     version = header[12];

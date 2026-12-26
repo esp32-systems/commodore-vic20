@@ -36,8 +36,13 @@ At full speed, 50 frames a second, or 60 for NTSC.
 
 | | Core 0 |
 | --- | --- |
+| BASIC (version 1.1) | 22% |
 | Radar Rat Race | 20% |
 | Matrix | 22% |
 | Omega Race | 28% |
 | Punchy, loading from tape | 26% |
 | Minitron, with the 1541 | 73% |
+
+## Version 1.1
+
+Two programs saved to a new tape were loaded again, by the PC, PAL and NTSC, and one by the board. A tape made by either is read by the other, and by version 1.0. 76 programs end with the same picture as in version 1.0.

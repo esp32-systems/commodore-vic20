@@ -46,7 +46,7 @@ static int rate = 1,over = 0;                                                   
 static int turboRate = TURBO_LEAST;
 static bool turbo = false,running = false;
 static int budget = 0;                                                              // Of this run of the CPU
-static int line = 0;                                                                // Of the picture
+static int line = 0,lines = 0;                                                      // Of the picture, and how many this one has
 static bool isFrameOver = false;                                                    // It has gone on to the next one
 
 int64_t MCHNow(void) { return clock; }
@@ -194,7 +194,13 @@ static __attribute__((noinline)) uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int lef
 static void KEEPINRAM(_EndLine)(void) {
     VICEndLine();VIDEndLine(line);
     lineStart += MCH_LINE;
-    if (++line == MCH_LINES) { line = 0;frameStart = lineStart;isFrameOver = true;VICStartFrame(); }
+    if (++line == lines) {
+        static bool isSecond = false;                                               // With interlace, an NTSC frame is half a line longer.
+        lines = (MCH_LINES == 261 && (vic.reg[0] & 0x80)) ? 262 + isSecond : MCH_LINES;
+        isSecond = !isSecond;
+        line = 0;frameStart = lineStart;isFrameOver = true;
+        VICStartFrame();
+    }
     VICStartLine(line);
 }
 
@@ -207,7 +213,7 @@ static __attribute__((noinline)) void KEEPINRAM(_WriteChip)(uint16_t a,uint8_t d
         return;
     }
     if (a & 0x10) VIAWrite(&via1,a & 15,d,now);
-    if (a & 0x20) VIAWrite(&via2,a & 15,d,now);
+    if (a & 0x20) { VIAWrite(&via2,a & 15,d,now);TAPWrite(((via2.orB | ~via2.ddrB) & 0x08) != 0,now); }
     _Outputs(now);_Interrupts(now);
     if (running) M65Stop(&cpu);
 }
@@ -353,7 +359,7 @@ void MCHReset(void) {
     memcpy(mchMemory + 0xE000,kernals[hertz == 60],0x2000);
     _MakeMemory();
     AUDReset();VICReset();
-    line = 0;lineStart = frameStart = clock;VICStartFrame();VICStartLine(0);
+    line = 0;lines = MCH_LINES;lineStart = frameStart = clock;VICStartFrame();VICStartLine(0);
     VIAReset(&via1,clock);VIAReset(&via2,clock);
     for (int line = VIA_CA1;line <= VIA_CB2;line++) { VIASetControlLine(&via1,line,true,clock);VIASetControlLine(&via2,line,true,clock); }
     DRVReset();_Look1541();_Outputs(clock);

@@ -134,6 +134,9 @@ void AUDFill(int16_t *stereo,int frames);                                       
 //      vic20_tape.c
 bool TAPInsert(const char *path);                                                   // "" for none
 const char *TAPWhere(void);
+bool TAPCreate(const char *path);                                                   // Make an empty one, and put it in
+void TAPWrite(bool isHigh,int64_t now);                                             // What the computer sends to it
+bool TAPIsRecording(void);
 void TAPPlay(bool on);
 bool TAPIsPlaying(void);
 void TAPRewind(void);
@@ -146,6 +149,7 @@ bool TAPRun(int64_t now);                                                       
 //      vic20_video.c
 bool VIDInitialise(void);
 bool VIDReady(void);                                                                // All that was queued is drawn
+void VIDFrame(void);                                                                // One has ended
 void VIDFlush(void);                                                                // Wait for that
 void VIDRedraw(void);                                                               // Draw lines that haven't changed too
 void VIDStartFrame(bool draw);

@@ -8,7 +8,7 @@ Nothing is worked out until it has to be : when a register is written, and at th
 
 `_Characters` does whole characters at once, while nothing changes. It halves the time.
 
-The lines go in a queue to core 1, which makes them pixels (`vic20_video.c`).
+The lines go in a queue to core 1, which makes them pixels (`vic20_video.c`). Only lines that have changed are queued : a checksum of each is kept, in memory on the chip.
 
 An NTSC VIC's line counter isn't in step with where its lines begin : it changes 37 cycles before.
 
@@ -21,6 +21,8 @@ A write that changes nothing isn't queued. If the queue is full, core 0 waits, a
 ## Tapes : `vic20_tape.c`
 
 A `.tap` is lengths of pulses, and VIA 2's CA1 is given each one's edge. So any loader works.
+
+What is saved comes out of VIA 2's PB3, one of the keyboard's lines too. `TAPWrite()` times its rises, and records when 64 in a row are as far apart as a tape's. So looking at the keys doesn't record. The file is closed when the motor stops, and opened again.
 
 ## Starting a file : `vic20_program.c`
 

@@ -176,7 +176,7 @@ static void _Mouse(char *buffer,int size) { snprintf(buffer,size,"%s",INPGetMous
 static void _ChangeMouse(int direction) { INPSetMouse(!INPGetMouse()); }
 
 static void _Tape(char *buffer,int size) { snprintf(buffer,size,"%s",TAPWhere()[0] ? _Last(TAPWhere()) : "None"); }
-static void _Player(char *buffer,int size) { snprintf(buffer,size,"%s, at %d%%",TAPIsPlaying() ? "Play" : "Stopped",TAPPosition()); }
+static void _Player(char *buffer,int size) { snprintf(buffer,size,"%s, at %d%%",TAPIsRecording() ? "Record" : TAPIsPlaying() ? "Play" : "Stopped",TAPPosition()); }
 static void _ChangePlayer(int direction) { if (direction < 0) TAPRewind(); else TAPPlay(!TAPIsPlaying()); }
 
 #define CARTRIDGE       (-1)                                                        // Not a drive
@@ -235,6 +235,7 @@ _Static_assert(FIRST_ROW + sizeof(items) / sizeof(ITEM) <= ROWS - 2,"The menu is
 //
 #define NO_CARTRIDGE    "(no cartridge)"
 #define NO_TAPE         "(no tape)"
+#define NEW_ONE         "(make an empty one here)"
 
 static int _Compare(const void *a,const void *b) {
     const ENTRY *ea = a,*eb = b;
@@ -260,6 +261,7 @@ static void _AddEntry(const char *name,bool isDirectory) {
 static void _ReadDirectory(void) {
     entryCount = entry = top = 0;
     if (browsingFor != START) _AddEntry((browsingFor == CARTRIDGE) ? NO_CARTRIDGE : (browsingFor == TAPE) ? NO_TAPE : "(this directory)",false);
+    if (browsingFor == TAPE) _AddEntry(NEW_ONE,false);
     if (strcmp(directory,"/") != 0) _AddEntry("..",true);
     int first = entryCount;
     int32_t h = FSOpenDirectory(directory);
@@ -288,6 +290,20 @@ static void _Browse(int what) {
 }
 
 /**
+ * @brief      Make an empty tape in this directory. Its name is new, or new2 and so on if that is there.
+ */
+static bool _Create(char *name) {
+    FSOBJECTINFO info;
+    for (int n = 1;n < 100;n++) {
+        char number[4] = "";
+        if (n > 1) snprintf(number,sizeof(number),"%d",n);
+        if (snprintf(name,FS_MAXFILENAMESIZE+1,"%s/new%s.tap",directory[1] ? directory : "",number) > FS_MAXFILENAMESIZE) return false;
+        if (FSStatus(name,&info) != 0) return TAPCreate(name);
+    }
+    return false;
+}
+
+/**
  * @brief      Return, on the list.
  */
 static void _ChooseEntry(void) {
@@ -313,7 +329,7 @@ static void _ChooseEntry(void) {
         return;
     }
     if (browsingFor == TAPE) {
-        if (!TAPInsert((strcmp(e->name,NO_TAPE) == 0) ? "" : name)) _Say("It can't be used");
+        if (strcmp(e->name,NEW_ONE) == 0) { if (!_Create(name)) { _Say("It can't be made");return; } } else if (!TAPInsert((strcmp(e->name,NO_TAPE) == 0) ? "" : name)) _Say("It can't be used");
         TAPPlay(true);settingsChanged = true;browsing = false;
         return;
     }

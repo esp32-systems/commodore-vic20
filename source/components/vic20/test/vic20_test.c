@@ -89,16 +89,23 @@ static void _Sound(void) {
 //
 // *******************************************************************************************
 
-static uint8_t tape[64];
+static uint8_t tape[4096];
 static int tapeSize = 0,at = 0;
 bool STGIsAvailable(void) { return true; }
-int32_t FSOpenMode(char *name,int32_t mode) { at = 0;return 1; }
+int MCHGetHertz(void) { return 50; }
+int32_t FSOpenMode(char *name,int32_t mode) { at = 0;if (mode & FSMODE_CREATE) tapeSize = 0;return 1; }
 int32_t FSSize(int32_t h) { return tapeSize; }
 int32_t FSSeek(int32_t h,uint32_t offset) { at = offset;return 0; }
 int32_t FSClose(int32_t h) { return 0; }
 int32_t FSRead(int32_t h,void *data,uint32_t size) {
     if ((int)size > tapeSize - at) size = tapeSize - at;
     memcpy(data,tape + at,size);at += size;
+    return size;
+}
+
+int32_t FSWrite(int32_t h,void *data,uint32_t size) {
+    memcpy(tape + at,data,size);at += size;
+    if (at > tapeSize) tapeSize = at;
     return size;
 }
 
@@ -119,17 +126,39 @@ static void _Tapes(void) {
     const int want[] = { 192,192,264,264,5000,5000 };
     for (int i = 0;i < 6;i++) _Check("Half a wave, in cycles",_Next(),want[i],0);
     _Next();
-    _Check("It stops at the end",TAPIsPlaying(),0,0);
+    _Check("It stops at the end",TAPNext() == INT64_MAX,1,0);
     _Tape(1,0,one,1);TAPPlay(true);TAPMotor(true,now);_Next();                      // A C64's clock
     _Check("A C64's tape, in cycles",_Next(),192 * 1108405.0 / 985248,1);
     _Tape(2,1,one,2);TAPPlay(true);TAPMotor(true,now);_Next();
     _Check("Halves by themselves",_Next(),0x30 * 8,0);
 }
 
+static void _Send(int count,int cycles) { for (int i = 0;i < count;i++) { TAPWrite(false,now + cycles / 2);now += cycles;TAPWrite(true,now); } }
+
+static void _Recording(void) {
+    _Check("An empty tape",TAPCreate("new.tap"),1,0);
+    TAPPlay(true);TAPMotor(true,now);
+    _Send(8,50);now += 18000;_Send(8,50);now += 18000;                              // The keyboard being looked at
+    _Check("Keys aren't recorded",TAPIsRecording(),0,0);
+    _Send(1,20000);_Send(100,352);_Send(1,512);_Send(1,3000);
+    _Check("It is recording",TAPIsRecording(),1,0);
+    TAPMotor(false,now);
+    _Check("It stops with the motor",TAPIsRecording(),0,0);
+    _Check("What is on it",tapeSize,20 + 4 + 100 + 1 + 4,0);                        // A gap, and the last wave is a long one.
+    _Check("The size in its header",tape[16],tapeSize - 20,0);
+    _Check("A wave",tape[24],352 / 8,0);
+    _Check("Another",tape[124],512 / 8,0);
+    TAPMotor(true,now);_Send(70,352);TAPMotor(false,now);
+    _Check("More goes on the end",tapeSize,129 + 4 + 70,0);
+    TAPRewind();TAPPlay(true);TAPMotor(true,now);_Next();_Next();_Next();
+    _Check("It plays again : half a wave",_Next(),176,0);
+}
+
 int main(void) {
     _Sound();
     tape[0] = 0;
     _Tapes();
+    _Recording();
     printf("%d wrong\n",wrong);
     return wrong != 0;
 }

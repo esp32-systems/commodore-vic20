@@ -96,6 +96,7 @@ bool MCHUpdate(void) {
     #endif
     if (draw) { lastDrawn = now;statistics.drawn++; }
     MCHRunFrame(draw);
+    VIDFrame();
     framesSince++;statistics.frames++;
     const int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;

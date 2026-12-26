@@ -33,7 +33,7 @@
 #define MOST_LINES      (288)
 #define FIRST_PIXEL     (28)                                                        // In vicPixels, of what a television shows : they are 7 cycles late.
 
-typedef struct { int16_t line;uint8_t wide,high;uint8_t pixels[MOST_WIDTH]; } JOB;  // high is of two lines
+typedef struct { int16_t line;uint8_t wide,high;uint8_t pixels[MOST_WIDTH]; } __attribute__((aligned(4))) JOB;  // high is of two lines
 
 static const uint32_t colours[16] = {
     0x000000,0xFFFFFF,0xB61F21,0x4DF0FF,0xB43FFF,0x44E237,0x1A34FF,0xDCD71B,0xCA5400,0xE9B072,0xE79293,0x9AF7FD,0xE09FFF,0x8FE493,0x8290FF,0xE5DE85
@@ -41,7 +41,9 @@ static const uint32_t colours[16] = {
 
 static bool drawing = false;
 static volatile bool redraw = true;                                                 // The next frame, all of it
-static JOB *seen;                                                                   // The last frame's
+static struct { uint32_t a,b; } seen[MOST_LINES];                                   // The last frame's : checksums
+
+#define TURN(x,n)       (((x) << (n)) | ((x) >> (32 - (n))))                        // A multiply only changes the bits above it
 
 static void *_Allocate(int size,bool internal) {
     #ifdef RUNTIME
@@ -51,15 +53,36 @@ static void *_Allocate(int size,bool internal) {
     #endif
 }
 
+typedef struct { uint32_t a,b; } SUM;
+
 /**
- * @brief      Draw a line, if it isn't what is there already.
+ * @brief      Add to a checksum. It is of words, and then what bytes are left.
+ */
+static inline void _Add(SUM *s,const void *from,int size) {
+    const uint32_t *p = from;
+    for (;size >= 4;size -= 4,p++) { s->a = TURN(s->a ^ *p,13) * 0x9E3779B1u;s->b = TURN(s->b ^ *p,17) * 0x85EBCA6Bu; }
+    for (const uint8_t *q = (const uint8_t *)p;size > 0;size--,q++) { s->a = TURN(s->a ^ *q,13) * 0x9E3779B1u;s->b = TURN(s->b ^ *q,17) * 0x85EBCA6Bu; }
+}
+
+/**
+ * @brief      Is it to be drawn ? Not if it is what is there already. It is known by a checksum, in memory on the chip : on the
+ *             board, copying the line to the queue takes longer than making that.
+ */
+static bool KEEPINRAM(_IsWanted)(const JOB *l) {
+    static bool all = false;
+    if (l->line == 0) { all = redraw;redraw = false; }
+    SUM s = { 0,1 };
+    _Add(&s,l,sizeof(*l));
+    if (!all && seen[l->line].a == s.a && seen[l->line].b == s.b) return false;
+    seen[l->line].a = s.a;seen[l->line].b = s.b;
+    return true;
+}
+
+/**
+ * @brief      Draw a line.
  */
 static void KEEPINRAM(_Do)(const JOB *l) {
-    static bool all = false;
     const int y = l->line;
-    if (y == 0) { all = redraw;redraw = false; }
-    if (!all && memcmp(&seen[y],l,sizeof(JOB)) == 0) return;
-    memcpy(&seen[y],l,sizeof(JOB));
     const int wide = l->wide,width = mchTiming.width * wide,left = (DSP_WIDTH - width) / 2 * DSP_BYTES_PER_PIXEL;
     uint8_t *buffer = DSPRowBuffer(),*to = buffer + left;
     for (int i = 0;i < mchTiming.width;i++) {
@@ -80,13 +103,15 @@ static void KEEPINRAM(_Do)(const JOB *l) {
 #ifdef RUNTIME
 
 static bool _QueueInitialise(void) { return true; }
-static void _Queue(const JOB *l) { _Do(l); }
+static void _Queue(const JOB *l) { if (_IsWanted(l)) _Do(l); }
 bool VIDReady(void) { return true; }
 void VIDFlush(void) { }
+void VIDFrame(void) { }
 
 #else
 
 #define JOBS            (64)                                                        // A power of 2
+#define MOST_LEFT       (64)                                                        // Of the last frame, for another to be drawn
 #define WAKE_AT         (8)                                                         // Waking the task costs more than queueing.
 #define VIDEO_CORE      (1)
 #define VIDEO_PRIORITY  (3)                                                         // Below the sound's and USB's
@@ -111,13 +136,16 @@ static void KEEPINRAM(_Task)(void *arg) {
 static void KEEPINRAM(_Wake)(void) { if (GET(sleeping)) xTaskNotifyGive(task); }
 
 static void KEEPINRAM(_Queue)(const JOB *l) {
+    if (!_IsWanted(l)) return;
     if (added - GET(taken) >= JOBS) { _Wake();while (added - GET(taken) >= JOBS) { } }
     memcpy(&jobs[added % JOBS],l,sizeof(JOB));
     SET(added,added + 1);
-    if (l->line == mchTiming.height - 1 || added - GET(taken) >= WAKE_AT) _Wake();
+    if (added - GET(taken) >= WAKE_AT) _Wake();
 }
 
-bool KEEPINRAM(VIDReady)(void) { return GET(taken) == GET(added); }
+bool KEEPINRAM(VIDReady)(void) { return added - GET(taken) < MOST_LEFT; }
+
+void KEEPINRAM(VIDFrame)(void) { if (GET(taken) != added) _Wake(); }
 
 /**
  * @brief      Wait until everything queued is drawn, as the frame buffer is wanted.
@@ -125,7 +153,7 @@ bool KEEPINRAM(VIDReady)(void) { return GET(taken) == GET(added); }
 void VIDFlush(void) {
     if (xTaskGetCurrentTaskHandle() == task) return;                                // (It is the drawing that wants it.)
     _Wake();
-    while (!VIDReady()) vTaskDelay(1);
+    while (GET(taken) != added) vTaskDelay(1);
 }
 
 static bool _QueueInitialise(void) {
@@ -145,8 +173,7 @@ static bool _QueueInitialise(void) {
 // *******************************************************************************************
 
 bool VIDInitialise(void) {
-    seen = _Allocate(MOST_LINES * sizeof(JOB),false);
-    return seen != NULL && _QueueInitialise();
+    return _QueueInitialise();
 }
 
 /**

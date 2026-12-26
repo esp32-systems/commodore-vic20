@@ -14,5 +14,6 @@ The Commodore VIC-20, for the Olimex ESP32-P4-PC, Linux and Windows, by `/aux/sy
 - [x] On the board, at full speed.
 - [x] The documents.
 - [x] Its repository, and version 1.0.
+- [ ] 11. Version 1.1 : recording on tapes
 
 `../todo.md` has what could come after.

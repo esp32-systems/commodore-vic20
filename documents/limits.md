@@ -2,9 +2,8 @@
 
 ## What it hasn't got
 
-- Recording on a tape.
 - The user port, so no RS-232 or modem, and no printer.
-- Interlace.
+- Interlace on the display. An NTSC frame has its half a line more, but the two fields are drawn on the same lines.
 - Cartridges with their own hardware, such as the Mega-Cart, Final Expansion or Vic Rabbit. Only ones that are plain memory work.
 - A 1540, or CPUs in drives 9 to 11.
 
