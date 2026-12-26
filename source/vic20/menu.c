@@ -230,7 +230,6 @@ static const ITEM items[] = {
     { "Speed",_Speed,_ChangeSpeed,NULL },
     { "Mouse",_Mouse,_ChangeMouse,NULL },
     { "Volume",_Volume,_ChangeVolume,NULL },
-    { NULL,NULL,NULL,NULL },
     { "Close",NULL,NULL,_Close }
 };
 
