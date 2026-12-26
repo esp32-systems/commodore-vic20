@@ -13,6 +13,6 @@ The Commodore VIC-20, for the Olimex ESP32-P4-PC, Linux and Windows, by `/aux/sy
 - [x] Games.
 - [x] On the board, at full speed.
 - [x] The documents.
-- [ ] Its repository, and version 1.0.
+- [x] Its repository, and version 1.0.
 
 `../todo.md` has what could come after.
