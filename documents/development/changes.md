@@ -1,5 +1,14 @@
 # Changes
 
+## 26th December 2026 : since version 1.1
+
+- **LOAD from the 1541 is quick** : the drive finds the file and opens it, and the rest is copied from the D64 in no time. "The 1541 loads" in the menu, and `-slowdrive`, make it a real one's speed.
+- **Everything can run flat out while the 1541 is used** ("Quick, flat out"), for games with their own loaders.
+- **Tapes load fast** : everything is flat out while one turns. "Tapes load" in the menu has "Real" too.
+- **`control.py tape <file>` puts the tape in** : it took every name for a number, and did nothing.
+- **"Load and run the tape" in the menu** runs the one that is in, and only asks for one if there is none.
+- **In a list of files, a letter goes to the first name that starts with it**, and again to the next.
+
 ## 26th December 2026 : version 1.1
 
 - **Version 1.1.**

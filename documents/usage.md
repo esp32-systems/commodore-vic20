@@ -37,7 +37,7 @@ Print Screen opens the menu. "Start a file" takes any of these :
 | --- | --- |
 | `.prg` | A program. A cartridge that was saved as one is known by where it goes |
 | `.crt` `.bin` `.rom` | A cartridge |
-| `.tap` | A tape, to load from or save on. It is as slow as a real one : "Speed" helps |
+| `.tap` | A tape, to load from or save on. While it turns everything is as fast as it can be |
 | `.d64` `.g64` `.d71` `.d81` | A disk. Its first program is started |
 
 **Memory.** Many games want some added, and others don't work with it. If the file's name has `[8k]` in it, or 3, 16, 24, 32 or 35, that much is given. If not, it is worked out from where the program goes. Only the program knows if it needs more, so if a game doesn't start, change "Memory added" in the menu and use "Restart", or put it in the name.
@@ -81,6 +81,8 @@ F1 to F8 and the letters are where you expect. These are different :
 Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic20.cfg`, which is in `/vic20` on the board.
 
 - **RESTORE key** presses it, for a keyboard that hasn't got a Page Down.
+- **Load and run the tape** restarts, and types what the tape needs. If there isn't one in, it asks for a file. "Memory added" stays as you set it, unless the tape's name says.
+- **Tapes load** : "Fast" is as fast as it can be. "Real" is as slow as one.
 - **Player** is the tape's PLAY button. Left rewinds it.
 - **Drive 8 is** a 1541, as slow as one, or "Fast". Games with their own loaders need the 1541. It is only for a D64 or G64.
 - **The 1541 loads** : "Quick LOAD" is as it starts. The 1541 opens the file, and the rest comes straight from the D64. Games' own loaders are still as slow as they were : "Quick, flat out" makes everything as fast as it can be while the drive is in use, music too. "As a real one" changes nothing.

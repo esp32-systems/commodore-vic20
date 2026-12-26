@@ -70,6 +70,10 @@ uint32_t MCHFramesLeft(void) { return framesLeft; }
 void MCHDrawNextFrame(void) { drawNext = true;VIDRedraw(); }
 MCHSTATISTICS *KEEPINRAM(MCHGetStatistics)(void) { return &statistics; }
 
+static bool tapesFast = true;                                                       // Flat out while one turns
+void MCHSetTapesFast(int on) { tapesFast = on != 0; }
+int MCHGetTapesFast(void) { return tapesFast; }
+
 /**
  * @brief      Run a frame if it is time for one. Call it all the time.
  */
@@ -79,7 +83,7 @@ bool MCHUpdate(void) {
     const uint64_t now = COMClockMicroseconds();
     bool draw = true;
     static bool wasDrive = false;                                                   // Flat out while the 1541 is used, if that is wanted
-    const bool isDrive = MCHGet1541Loading() == MCH_LOAD_FLAT_OUT && D41IsBusy();
+    const bool isDrive = (MCHGet1541Loading() == MCH_LOAD_FLAT_OUT && D41IsBusy()) || (tapesFast && TAPIsTurning() && TAPPosition() < 100);
     if (wasDrive && !isDrive) _StartAgain();
     wasDrive = isDrive;
     const int times = isDrive ? 0 : speed;

@@ -181,6 +181,8 @@ static void _Mouse(char *buffer,int size) { snprintf(buffer,size,"%s",INPGetMous
 static void _ChangeMouse(int direction) { INPSetMouse(!INPGetMouse()); }
 
 static void _Tape(char *buffer,int size) { snprintf(buffer,size,"%s",TAPWhere()[0] ? _Last(TAPWhere()) : "None"); }
+static void _Fast(char *buffer,int size) { snprintf(buffer,size,"%s",MCHGetTapesFast() ? "Fast" : "Real"); }
+static void _ChangeFast(int direction) { MCHSetTapesFast(!MCHGetTapesFast()); }
 static void _Player(char *buffer,int size) { snprintf(buffer,size,"%s, at %d%%",TAPIsRecording() ? "Record" : TAPIsPlaying() ? "Play" : "Stopped",TAPPosition()); }
 static void _ChangePlayer(int direction) { if (direction < 0) TAPRewind(); else TAPPlay(!TAPIsPlaying()); }
 
@@ -190,6 +192,10 @@ static void _ChangePlayer(int direction) { if (direction < 0) TAPRewind(); else 
 static void _Browse(int what);
 static void _BrowseTape(void) { _Browse(TAPE); }
 static void _BrowseStart(void) { _Browse(START); }
+static void _StartTape(void) {                                                      // The tape that is in, or if there is none choose something
+    if (TAPWhere()[0] == '\0') { _BrowseStart();return; }
+    if (PRGRunTape()) _Close(); else _Say("It can't be started");
+}
 static void _BrowseCartridge(void) { _Browse(CARTRIDGE); }
 static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",CARWhere(0)[0] ? _Last(CARWhere(0)) : "None"); }
 static void _Browse8(void) { _Browse(0); }
@@ -207,6 +213,8 @@ static const ITEM items[] = {
     { "Cartridge",_Cartridge,NULL,_BrowseCartridge },
     { NULL,NULL,NULL,NULL },
     { "Tape",_Tape,NULL,_BrowseTape },
+    { "Load and run the tape",NULL,NULL,_StartTape },
+    { "Tapes load",_Fast,_ChangeFast,NULL },
     { "Player (left rewinds)",_Player,_ChangePlayer,NULL },
     { "Drive 8",_Disk8,NULL,_Browse8 },
     { "Drive 9",_Disk9,NULL,_Browse9 },

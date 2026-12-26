@@ -212,6 +212,18 @@ bool PRGRun(const char *name,const uint8_t *data,int size) {
     return true;
 }
 
+/**
+ * @brief      Start the tape that is in. The memory stays as it was set, unless its name says.
+ */
+bool PRGRunTape(void) {
+    char path[FS_MAXFILENAMESIZE+1];
+    const int blocks = MCHGetBlocks();
+    snprintf(path,sizeof(path),"%s",TAPWhere());
+    if (!PRGRunFile(path)) return false;
+    if (MCHGetBlocks() == 0 && blocks != 0) { MCHSetBlocks(blocks);MCHReset(); }
+    return true;
+}
+
 bool PRGRunFile(const char *path) {
     int size;
     if (_IsType(path,".tap ")) {

@@ -66,6 +66,8 @@ bool MCHGetReal1541(void);
 enum { MCH_LOAD_REAL,MCH_LOAD_QUICK,MCH_LOAD_FLAT_OUT };                            // Its speed : a real one's, or LOAD is quick, or
 void MCHSet1541Loading(int how);                                                    // also everything is flat out while it is used
 int MCHGet1541Loading(void);
+void MCHSetTapesFast(int on);                                                       // Flat out while a tape turns, or as slow as a real one
+int MCHGetTapesFast(void);
 void MCHDiskChanged(void);                                                          // What is in drive 8 is something else
 uint8_t MCHPeek(uint16_t a);                                                        // As the CPU sees it, but not the chips
 void MCHPoke(uint16_t a,uint8_t d);
@@ -87,6 +89,7 @@ MCHSTATISTICS *MCHGetStatistics(void);
 //      vic20_program.c
 bool PRGRun(const char *name,const uint8_t *data,int size);                         // Whatever it is : reset, and start it. name says what kind
 bool PRGRunFile(const char *path);                                                  // The same, from the storage
+bool PRGRunTape(void);                                                              // The one that is in
 void PRGFrame(void);                                                                // Once a frame
 void PRGCancel(void);                                                               // It is reset, so don't start it after all
 bool CARInsert(const char *path);                                                   // Add a cartridge's file. "" takes them all out. Then reset

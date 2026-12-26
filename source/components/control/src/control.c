@@ -454,8 +454,9 @@ static void _Tape(void) {
     char name[FS_MAXFILENAMESIZE+1];
     uint32_t n;
     const int last = argumentCount - 1;
-    if (argumentCount > 1 && !_Number(last,&n) && (!_Name(1,name) || !TAPInsert((strcmp(name,"-") == 0) ? "" : name))) { _Error("open",0);return; }
-    if (argumentCount > 1 && _Number(last,&n)) { if (n == 2) TAPRewind(); else TAPPlay(n == 1); }
+    const bool moves = argumentCount > 1 && strlen(arguments[last]) == 1;           // 0-2 : a name has two digits or more
+    if (argumentCount > (moves ? 2 : 1) && (!_Name(1,name) || !TAPInsert((strcmp(name,"-") == 0) ? "" : name))) { _Error("open",0);return; }
+    if (moves && _Number(last,&n)) { if (n == 2) TAPRewind(); else TAPPlay(n == 1); }
     _Reply("OK");_AddText(" %X",TAPPosition());_AddText(" %X ",(TAPIsPlaying() ? 1 : 0) | (TAPIsTurning() ? 2 : 0));
     _AddHex((const uint8_t *)TAPWhere(),strlen(TAPWhere()));
 }
