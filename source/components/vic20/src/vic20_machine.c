@@ -177,10 +177,14 @@ bool MCHGetReal1541(void) { return real1541; }
 static __attribute__((noinline)) uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
     const int64_t now = _Now(left);
     uint8_t d = 0xFF;
+    if (!(a & 0x130)) return VICRead(a & 15,(int)(now - lineStart));
     if (a & 0x10) { if ((a & 15) == VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsA(now);d &= VIARead(&via1,a & 15,now); }
     if (a & 0x20) { if ((a & 15) <= VIA_ORA || (a & 15) == VIA_ORA_NH) _InputsKeys(now);d &= VIARead(&via2,a & 15,now); }
-    if (!(a & 0x130)) d = VICRead(a & 15,(int)(now - lineStart));
-    if (running) { _Interrupts(now);M65Stop(&cpu); }
+    if (running) {
+        const uint8_t was = cpu.lines;
+        _Interrupts(now);
+        if (cpu.lines != was) M65Stop(&cpu);                                        // (If not, nothing can happen any sooner.)
+    }
     return d;
 }
 

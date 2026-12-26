@@ -1,0 +1,14 @@
+colour-pal aa9b921a625efc94
+colour-ntsc c4fd05c90faa41bd
+reverse-pal cfbdc905a2a90768
+reverse-ntsc 2aae2be1193a4776
+origin-pal 3f0a02fbb4f11782
+origin-ntsc a04599b501f5311d
+columns-pal a46534110fb6054c
+columns-ntsc f89e11f7fd9271d8
+memory-pal 24850b117aee0a72
+memory-ntsc 21b5db310cebafb9
+rows-pal 12d274c098651b6e
+rows-ntsc f4d3493737c689f3
+fetch-pal 8d1b18ade7252156
+fetch-ntsc 45da987a59c898a6

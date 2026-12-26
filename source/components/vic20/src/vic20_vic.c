@@ -28,7 +28,7 @@
 #define MOST_PIXELS     (512)
 
 VIC vic;
-uint8_t vicPixels[MOST_PIXELS];
+uint8_t vicPixels[MOST_PIXELS] __attribute__((aligned(4)));
 
 typedef enum { WAITING,STARTING,MATRIX,CHARACTER,FINISHED } FETCH;                  // In a line
 typedef enum { ABOVE,OPEN,SHOWING,BELOW } AREA;                                     // In a frame
@@ -105,6 +105,42 @@ static inline void _Half(uint8_t *to,uint8_t b,uint8_t c) {
 }
 
 /**
+ * @brief      Four pixels, all with the same colours. A byte is one, the first the lowest.
+ */
+static inline uint32_t _FourPixels(uint8_t b,uint8_t c) {
+    static const uint32_t masks[16] = {
+        0x00000000,0xFF000000,0x00FF0000,0xFFFF0000,0x0000FF00,0xFF00FF00,0x00FFFF00,0xFFFFFF00,
+        0x000000FF,0xFF0000FF,0x00FF00FF,0xFFFF00FF,0x0000FFFF,0xFF00FFFF,0x00FFFFFF,0xFFFFFFFF
+    };
+    if (c == 0xFF) return border * 0x01010101u;
+    if (c & 8) {
+        const uint8_t four[4] = { paper,border,c & 7,auxiliary };
+        return four[b >> 6] * 0x0101u | four[(b >> 4) & 3] * 0x01010000u;
+    }
+    const uint32_t mask = masks[(reversed ? ~b : b) >> 4 & 15];
+    return ((c * 0x01010101u) & mask) | ((paper * 0x01010101u) & ~mask);
+}
+
+/**
+ * @brief      Whole characters, two cycles each, while nothing is changing. It must be about to fetch a code.
+ */
+static void KEEPINRAM(_Characters)(int until) {
+    const int height = (vic.reg[3] & 1) ? 16 : 8,line = rowLine & ((height >> 1) | 7);
+    const int codes = ((vic.reg[5] & 0xF0) << 6) + ((vic.reg[2] & 0x80) << 2) + pointer,shapes = ((vic.reg[5] & 15) << 10) + line;
+    uint32_t *to = (uint32_t *)(vicPixels + vic.cycle * 4);
+    while (column < columns && until - vic.cycle >= 2) {
+        *to++ = _FourPixels(bits[0],bitsColour[0]);*to++ = _FourPixels(bits[1],bitsColour[1]);
+        code = _Fetch(codes + column);
+        const uint8_t c = colour,b = _Fetch(shapes + code * height);
+        bits[0] = bits[2];bitsColour[0] = bitsColour[2];
+        bits[1] = b;bits[2] = b << 4;bitsColour[1] = bitsColour[2] = c;
+        vic.cycle += 2;column++;
+    }
+    if (rowLine == height - 1) step = column;
+    if (column >= columns) fetch = FINISHED;
+}
+
+/**
  * @brief      Do each cycle up to one, with the registers as they are.
  */
 void KEEPINRAM(VICRunTo)(int until) {
@@ -121,6 +157,7 @@ void KEEPINRAM(VICRunTo)(int until) {
             const int end = (canOpen && start >= now && start < until) ? start : until;
             if (end > now) { memset(to,border,(end - now) * 4);vic.cycle = end;continue; }
         }
+        if (fetch == MATRIX && !isMoving && until - now >= 2 && now > 2) { _Characters(until);continue; }
         if (now == 1) nextColumns = ((vic.reg[2] & 0x7F) > mchTiming.most) ? mchTiming.most : vic.reg[2] & 0x7F;
         if (now == 2 && vic.raster == 0) rows = (vic.reg[3] >> 1) & 0x3F;
         if (canOpen && (vic.reg[0] & 0x7F) == now) {

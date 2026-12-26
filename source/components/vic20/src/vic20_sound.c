@@ -17,7 +17,7 @@
 //
 //      Core 0 queues each write, and core 1 makes the sound, a little behind.
 //
-//      (How the rings work is from VICE's vic20sound.c, which isn't used. How loud it is is a curve like what they measured.)
+//      (How the rings work is from VICE's vic20sound.c, which isn't used. How loud it is is a curve like what they measured, and its filters are as theirs.)
 //
 
 #include <stdlib.h>
@@ -30,8 +30,10 @@
 #define RESET_EVENT     (0xFF)
 #define BEHIND          (0.040f)                                                    // Seconds that core 1 is behind
 #define MOST_BEHIND     (0.200f)
-#define LOUDEST         (26000.0f)
-#define LEVELS          (4 * 7 * 15 + 1)
+#define LOUDEST         (29000.0f)
+#define LEVELS          ((4 * 7 + 1) * 15 + 1)
+#define SMOOTH          (1e-4f)                                                     // Seconds : nothing much above 1.6KHz,
+#define STEADY          (1e-3f)                                                     // or below 160Hz
 
 typedef struct { uint32_t time;uint8_t reg,data; } EVENT;
 static EVENT events[EVENTS];
@@ -50,6 +52,7 @@ static struct {
     int volume;
 } s;                                                                                // Core 1's
 static float levels[LEVELS];
+static float smoothBy,steadyBy;
 
 static void KEEPINRAM(_Put)(int reg,uint8_t d,int64_t now) {
     while (in - GET(out) >= EVENTS) { if (MCHGetSpeed() != 1) return; }
@@ -66,6 +69,7 @@ void AUDAdvance(int64_t now) { SET(machineTime,(uint32_t)now); }
  */
 bool AUDInitialise(int rate) {
     sampleRate = rate;
+    smoothBy = 1 / (1 + SMOOTH * rate);steadyBy = 1 / (1 + STEADY * rate);
     for (int i = 0;i < LEVELS;i++) levels[i] = LOUDEST * tanhf(i / 150.0f);
     return true;
 }
@@ -113,7 +117,7 @@ static float _Sound(int cycles) {
         }
         total += s.out[c] * (cycles - from);s.left[c] -= cycles - from;
     }
-    return levels[(int)(total * 7 * s.volume / cycles)];
+    return levels[(total * 7 / cycles + 1) * s.volume];                             // (The volume can be heard by itself : it is how samples are played.)
 }
 
 static void _Writes(uint32_t until) {
@@ -141,9 +145,9 @@ void AUDFill(int16_t *stereo,int frames) {
         part -= cycles;
         if ((int32_t)(now - playTime) > cycles) playTime += cycles;                 // (Stopped : the same sound goes on.)
         _Writes(playTime);
-        smooth += (_Sound(cycles) - smooth) * 0.6f;                                 // Nothing above about 9KHz,
-        steady += (smooth - steady) * 0.002f;                                       // or below about 15Hz
         const int n = (int)(smooth - steady);
+        steady += (smooth - steady) * steadyBy;
+        smooth += (_Sound(cycles) - smooth) * smoothBy;
         *stereo++ = (n > 32767) ? 32767 : (n < -32768) ? -32768 : n;
         *stereo++ = (n > 32767) ? 32767 : (n < -32768) ? -32768 : n;
     }
