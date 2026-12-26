@@ -11,6 +11,7 @@
 
 #include <stdlib.h>
 #include "common_module.h"
+#include "drive1541_module.h"
 #include "sound_module.h"
 #include "display_module.h"
 #include "vic20_module.h"
@@ -77,15 +78,20 @@ bool MCHUpdate(void) {
     if (paused && framesLeft == 0) return false;
     const uint64_t now = COMClockMicroseconds();
     bool draw = true;
-    if (speed != 0) {
+    static bool wasDrive = false;                                                   // Flat out while the 1541 is used, if that is wanted
+    const bool isDrive = MCHGet1541Loading() == MCH_LOAD_FLAT_OUT && D41IsBusy();
+    if (wasDrive && !isDrive) _StartAgain();
+    wasDrive = isDrive;
+    const int times = isDrive ? 0 : speed;
+    if (times != 0) {
         const uint64_t frameTime = MCH_FRAME * 1000000ULL / MCH_CLOCK;
-        uint64_t due = startTime + framesSince * MCH_FRAME * 1000000ULL / MCH_CLOCK / speed;
+        uint64_t due = startTime + framesSince * MCH_FRAME * 1000000ULL / MCH_CLOCK / times;
         if (now < due) return false;
         if (now - due > frameTime * 10) { _StartAgain();due = now; }                // Far too late : start again from here.
         _KeepInStep(due,frameTime);
         draw = now - due < frameTime || now - lastDrawn >= LATE_US;
     }
-    if (speed != 1) draw = now - lastDrawn >= SEEN_US;
+    if (times != 1) draw = now - lastDrawn >= SEEN_US;
     if (!VIDReady()) draw = false;                      // The machine never waits for the picture.
     if (drawNext) { drawNext = false;draw = true; }
     #ifdef CPU_DEBUGGER
@@ -100,7 +106,7 @@ bool MCHUpdate(void) {
     framesSince++;statistics.frames++;
     const int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;
-    if (speed != 0) MCHAdjustTurbo(taken,MCH_FRAME * 1000000ULL / MCH_CLOCK / speed * TURBO_PERCENT / 100);
+    if (times != 0) MCHAdjustTurbo(taken,MCH_FRAME * 1000000ULL / MCH_CLOCK / times * TURBO_PERCENT / 100);
     if (framesLeft != 0) framesLeft--;
     return true;
 }

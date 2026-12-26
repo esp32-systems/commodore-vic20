@@ -146,6 +146,70 @@ void MCHPressNMI(void) { VIASetControlLine(&via1,VIA_CA1,false,clock);VIASetCont
 
 static bool real1541 = true;
 
+//
+//      LOAD from the 1541. The drive has found the file and opened it, and sent its address, all as a real one does.
+//      Then the rest is copied from the image, and the KERNAL closes the file. So the drive is left as it would be, for a
+//      loader that comes next. It isn't for a directory, VERIFY, or a G64.
+//
+#define MOST_SECTORS    (802)
+#define MCH_K_LOAD_LOOP   (0xF58A)                                                    // In the KERNAL : LOAD's, once it has the address,
+#define MCH_K_LOAD_DONE   (MCH_K_LOAD_LOOP + 0x35)                                      // and after it
+#define MCH_K_JAM         (0x02)
+
+static void _Store(uint16_t a,uint8_t d);                                          // As an instruction would
+static int loading1541 = MCH_LOAD_QUICK;
+void MCHSet1541Loading(int how) { loading1541 = how; }
+int MCHGet1541Loading(void) { return loading1541; }
+
+static bool _QuickLoad(void) {
+    uint8_t data[256];
+    int track,sector;
+    if (MCHPeek(0x93) != 0 || (MCHPeek(0xBA) & 0x1F) != 8 || MCHPeek(MCHPeek(0xBB) | (MCHPeek(0xBC) << 8)) == '$') return false;
+    if (!D41FileStart(&track,&sector) || !D41ReadSector(track,sector,data)) return false;
+    const bool own = MCHPeek(0xAE) == data[2] && MCHPeek(0xAF) == data[3];                // Its own address, or the one asked for
+    if (!own && (MCHPeek(0xAE) != MCHPeek(0xC3) || MCHPeek(0xAF) != MCHPeek(0xC4))) return false;
+    if (data[0] == 0 && data[1] < 4) return false;
+    uint8_t next[256];                                                              // Is all of it there ? Nothing is changed if not
+    int t = data[0],s = data[1],count = 1;
+    while (t != 0) {
+        if (++count > MOST_SECTORS || !D41ReadSector(t,s,next)) return false;
+        t = next[0];s = next[1];
+    }
+    for (int from = 4;;from = 2) {
+        const int last = (data[0] == 0) ? data[1] : 255;
+        for (int i = from;i <= last;i++) {
+            _Store(MCHPeek(0xAE) | (MCHPeek(0xAF) << 8),data[i]);                       // (As the KERNAL does : it can load over these)
+            const uint8_t low = MCHPeek(0xAE) + 1;
+            MCHPoke(0xAE,low);
+            if (low == 0) MCHPoke(0xAF,MCHPeek(0xAF) + 1);
+        }
+        if (data[0] == 0) break;
+        D41ReadSector(data[0],data[1],data);
+    }
+    MCHPoke(0x90,MCHPeek(0x90) | 0x40);                                                        // The end of the file
+    return true;
+}
+
+/**
+ * @brief      The CPU has jammed at LOAD's loop.
+ */
+static bool _LoadTrapped(void) {
+    if (cpu.pc != MCH_K_LOAD_LOOP || MCHPeek(cpu.pc) != MCH_K_JAM) return false;
+    cpu.jammed = false;
+    if (loading1541 != MCH_LOAD_REAL && _QuickLoad()) { cpu.pc = MCH_K_LOAD_DONE;return true; }
+    cpu.a = 0xFD;cpu.pc += 2;                                                   // LDA #$FD, which was there
+    cpu.p = (cpu.p & ~M65_P_Z) | M65_P_N;
+    return true;
+}
+
+/**
+ * @brief      Have it jam there, if there is a 1541, and it is the KERNAL that this knows.
+ */
+static void _CatchLoad(bool on) {
+    uint8_t *const p = &mchMemory[MCH_K_LOAD_LOOP];
+    if (p[1] == 0xFD && p[2] == 0x25 && p[3] == 0x90) p[0] = on ? MCH_K_JAM : 0xA9;
+}
+
 /**
  * @brief      There is one if there is a disk image in drive 8. If not, the KERNAL's routines are caught, and drives 8 to 11
  *             are DRVTrap()'s.
@@ -156,6 +220,7 @@ static void _Look1541(void) {
     if (wanted && !D41Exists()) { if (D41Insert(disk) && !D41Create(rom1541,clock)) LOG("There is no memory for a 1541"); }
     if (!wanted) D41Destroy();
     DRVPatch(!D41Exists());
+    _CatchLoad(D41Exists());
 }
 
 void MCHDiskChanged(void) {
@@ -241,6 +306,7 @@ static __attribute__((noinline)) void KEEPINRAM(_WriteOther)(uint16_t a,uint8_t 
 ALWAYS void _Write(uint16_t a,uint8_t d,int left) {
     if (__builtin_expect(canWrite[a >> 10],1)) mchMemory[a] = d; else _WriteOther(a,d,left);
 }
+static void _Store(uint16_t a,uint8_t d) { _Write(a,d,0); }
 ALWAYS void _WriteBoth(uint16_t a,uint8_t old,uint8_t d,int left) {
     if (__builtin_expect(canWrite[a >> 10],1)) { mchMemory[a] = d;return; }
     if (IS_CHIP(a)) _WriteOther(a,old,left + 1);
@@ -282,7 +348,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         #endif
         running = false;
         if (used == 0) { clock = to;break; }                                        // The debugger has it stopped, and it is being closed.
-        if (__builtin_expect(cpu.jammed,0)) DRVTrap();                              // (The KERNAL wants a drive.)
+        if (__builtin_expect(cpu.jammed,0) && !_LoadTrapped()) DRVTrap();                              // (The KERNAL wants a drive.)
         MCHGetStatistics()->cycles += used;
         const int total = over + used;
         if (rate == 1) { clock += total;over = 0; } else { clock += total / rate;over = total % rate; }

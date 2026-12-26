@@ -20,6 +20,7 @@ It needs a C compiler, CMake and SDL3. `build/vic20 --help` lists the options.
 | `-cart <file>` | A cartridge. Give it more than once for one in pieces |
 | `-tape <file>` | A tape |
 | `-8` to `-11 <what>` | What is in that drive : a D64, D71, D81 or G64, or a directory |
+| `-slowdrive` | The 1541 loads as slowly as a real one |
 | `-fastdrive` | Drive 8 isn't a 1541, so is faster |
 | `-turbo` | The CPU as fast as there is time for |
 | `-speed <n>` | Times real speed, 1 to 16. 0 is flat out |
@@ -82,6 +83,7 @@ Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic2
 - **RESTORE key** presses it, for a keyboard that hasn't got a Page Down.
 - **Player** is the tape's PLAY button. Left rewinds it.
 - **Drive 8 is** a 1541, as slow as one, or "Fast". Games with their own loaders need the 1541. It is only for a D64 or G64.
+- **The 1541 loads** : "Quick LOAD" is as it starts. The 1541 opens the file, and the rest comes straight from the D64. Games' own loaders are still as slow as they were : "Quick, flat out" makes everything as fast as it can be while the drive is in use, music too. "As a real one" changes nothing.
 - **Display** (the board) is 50Hz or 60Hz. A PAL VIC-20 scrolls smoothly only at 50Hz, but not every monitor shows it. If you don't press RETURN when it asks, it goes back after 15 seconds.
 - **CPU** : "Turbo" gives it all the time that there is. The picture and sound stay as they were. It waits while a tape or the 1541 is turning.
 

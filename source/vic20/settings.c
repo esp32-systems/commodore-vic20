@@ -71,6 +71,7 @@ static const struct {
     { "memory",0,31,MCHGetBlocks,MCHSetBlocks },                                    // BLOCK_..., added
     { "display",50,60,SETGetDisplay,SETSetDisplay },
     { "turbo",0,1,_GetTurbo,_SetTurbo },
+    { "loading1541",0,2,MCHGet1541Loading,MCHSet1541Loading },                      // As a real one, quick LOAD, and flat out too
     { "real1541",0,1,_GetReal,_SetReal },
     { "volume",0,100,SETGetVolume,SETSetVolume },
     { "mouse",0,1,INPGetMouse,INPSetMouse }                                         // It turns the paddles

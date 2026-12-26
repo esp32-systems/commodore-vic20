@@ -63,6 +63,9 @@ bool MCHGetTurbo(void);
 void MCHAdjustTurbo(int taken,int most);
 void MCHSetReal1541(bool on);                                                       // Have one, for a disk image
 bool MCHGetReal1541(void);
+enum { MCH_LOAD_REAL,MCH_LOAD_QUICK,MCH_LOAD_FLAT_OUT };                            // Its speed : a real one's, or LOAD is quick, or
+void MCHSet1541Loading(int how);                                                    // also everything is flat out while it is used
+int MCHGet1541Loading(void);
 void MCHDiskChanged(void);                                                          // What is in drive 8 is something else
 uint8_t MCHPeek(uint16_t a);                                                        // As the CPU sees it, but not the chips
 void MCHPoke(uint16_t a,uint8_t d);

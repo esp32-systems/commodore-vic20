@@ -169,6 +169,11 @@ static void _ChangeSpeed(int direction) { MCHSetSpeed(MCHGetSpeed() == 1 ? 0 : 1
 static void _Volume(char *buffer,int size) { snprintf(buffer,size,"%d%%",SETGetVolume()); }
 static void _ChangeVolume(int direction) { SETSetVolume((SETGetVolume() / 10 * 10 + direction * 10 + 110) % 110); }
 
+static void _Loading(char *buffer,int size) {
+    static const char *names[] = { "As a real one","Quick LOAD","Quick, flat out" };
+    snprintf(buffer,size,"%s",names[MCHGet1541Loading()]);
+}
+static void _ChangeLoading(int direction) { MCHSet1541Loading((MCHGet1541Loading() + direction + 3) % 3); }
 static void _Real(char *buffer,int size) { snprintf(buffer,size,"%s",MCHGetReal1541() ? "A 1541" : "Fast, not a 1541"); }
 static void _ChangeReal(int direction) { MCHSetReal1541(!MCHGetReal1541()); }
 
@@ -208,6 +213,7 @@ static const ITEM items[] = {
     { "Drive 10",_Disk10,NULL,_Browse10 },
     { "Drive 11",_Disk11,NULL,_Browse11 },
     { "Drive 8 is",_Real,_ChangeReal,NULL },
+    { "The 1541 loads",_Loading,_ChangeLoading,NULL },
     { NULL,NULL,NULL,NULL },
     #ifndef RUNTIME
     { "Display",_Display,NULL,_SwitchDisplay },

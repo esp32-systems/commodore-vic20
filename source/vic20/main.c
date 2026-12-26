@@ -67,6 +67,7 @@ static void _Options(void) {
         #ifdef CPU_DEBUGGER
         if (strcmp(option,"-debug") == 0) DBGStartStopped();
         #endif
+        if (strcmp(option,"-slowdrive") == 0) MCHSet1541Loading(MCH_LOAD_REAL);
         if (strcmp(option,"-fastdrive") == 0) MCHSetReal1541(false);
         if (strcmp(option,"-turbo") == 0) MCHSetTurbo(true);
         if (value == NULL) continue;
