@@ -92,6 +92,7 @@ static void _Sound(void) {
 static uint8_t tape[4096];
 static int tapeSize = 0,at = 0;
 bool STGIsAvailable(void) { return true; }
+void STGLoading(void) {}
 int MCHGetHertz(void) { return 50; }
 int32_t FSOpenMode(char *name,int32_t mode) { at = 0;if (mode & FSMODE_CREATE) tapeSize = 0;return 1; }
 int32_t FSSize(int32_t h) { return tapeSize; }
