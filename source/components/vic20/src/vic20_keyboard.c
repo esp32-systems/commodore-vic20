@@ -84,15 +84,17 @@ static const uint8_t typeSpecial[][2] = {                                       
 
 static char typing[512];
 static int typeAt = -1,typeFrame = 0,typeWait = 0;                                  // -1 : not typing
+static bool waitForUp = false;                                                      // The menu's RETURN may still be down
 
 /**
  * @brief      Type some text : a key every 5 frames.
  */
 void KEYType(const char *text) {
     strncpy(typing,text,sizeof(typing) - 1);
-    typeAt = 0;typeFrame = typeWait = 0;
+    typeAt = 0;typeFrame = typeWait = 0;waitForUp = true;
 }
 bool KEYIsTyping(void) { return typeAt >= 0; }
+bool KEYIsWaiting(void) { return waitForUp; }                                       // For the keys to be let go
 
 /**
  * @brief      The keys' numbers are a C64's : its rows 0 and 7 are the other way round here, and so are its columns 3 and 7.
@@ -138,6 +140,11 @@ bool KEYRestore(void) { return restore; }
 
 void KEYUpdate(void) {
     memset(matrix,0xFF,sizeof(matrix));
+    if (waitForUp) {                                                                // Before typing : or BASIC sees it again and again
+        waitForUp = false;
+        for (unsigned i = 0;i < sizeof(keyMap) / 2;i++) waitForUp |= KBDIsUSBKeyDown(keyMap[i][0]);
+        if (waitForUp) { joystick = pads | held | paddleBits;restore = false;return; }
+    }
     for (unsigned i = 0;i < sizeof(keyMap) / 2;i++) if (KBDIsUSBKeyDown(keyMap[i][0])) _Press(keyMap[i][1]);
     uint8_t bits = pads | held | paddleBits;
     for (unsigned i = 0;i < sizeof(keypad) / 2;i++) if (KBDIsUSBKeyDown(keypad[i][0])) bits |= keypad[i][1];

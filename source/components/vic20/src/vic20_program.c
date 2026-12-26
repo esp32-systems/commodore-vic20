@@ -36,6 +36,7 @@ static struct { char where[FS_MAXFILENAMESIZE+1];uint8_t *data;int size;uint16_t
 
 static uint8_t *program = NULL;                                                     // Waiting for BASIC
 static int programSize = 0;
+static bool playNext = false;                                                       // PLAY goes down when the typing starts
 static const char *typing = NULL;                                                   // What to type then
 static int startAt = 0;                                                             // What to SYS instead, or 0
 static int readyFrames = 0;
@@ -140,7 +141,7 @@ bool CARInsert(const char *path) {
 //
 // *******************************************************************************************
 
-void PRGCancel(void) { free(program);program = NULL;typing = NULL;readyFrames = startAt = 0; }
+void PRGCancel(void) { playNext = false;free(program);program = NULL;typing = NULL;readyFrames = startAt = 0; }
 
 static bool _IsType(const char *name,const char *types) {
     const char *type = strrchr(name,'.');
@@ -269,6 +270,7 @@ static void _LinkLines(int at) {
  * @brief      Once BASIC wants a key, put the program in memory, as LOAD would, and type what starts it.
  */
 void PRGFrame(void) {
+    if (playNext && !KEYIsWaiting()) { playNext = false;TAPPlay(true); }            // (It turns at once, so not before LOAD can be typed.)
     if (typing == NULL) return;
     readyFrames = (mchMemory[0xCC] == 0 && mchMemory[0xC6] == 0 && mchMemory[0x2C] != 0) ? readyFrames + 1 : 0;
     if (readyFrames < READY_FRAMES) return;
@@ -289,7 +291,8 @@ void PRGFrame(void) {
         LOG("Loaded at $%04X, to $%04X",at,end);
     } else {
         KEYType(typing);
-        if (TAPWhere()[0] != '\0' && strncmp(typing,"load\n",5) == 0) TAPPlay(true);
     }
+    const bool isTape = program == NULL && TAPWhere()[0] != '\0' && strncmp(typing,"load\n",5) == 0;
     PRGCancel();
+    playNext = isTape;
 }

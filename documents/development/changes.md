@@ -6,6 +6,7 @@
 - **Everything can run flat out while the 1541 is used** ("Quick, flat out"), for games with their own loaders.
 - **Tapes load fast** : everything is flat out while one turns. "Tapes load" in the menu has "Real" too.
 - **`control.py tape <file>` puts the tape in** : it took every name for a number, and did nothing.
+- **What the menu types waits until RETURN is let go.** Held a moment too long, it came after each letter.
 - **"Load and run the tape" in the menu** runs the one that is in, and only asks for one if there is none.
 - **In a list of files, a letter goes to the first name that starts with it**, and again to the next.
 

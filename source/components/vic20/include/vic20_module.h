@@ -108,6 +108,7 @@ uint8_t KEYReadB(uint8_t a);
 bool KEYRestore(void);
 void KEYType(const char *text);
 bool KEYIsTyping(void);
+bool KEYIsWaiting(void);
 void KEYSetJoystick(uint8_t bits);                                                  // JOY_...
 void KEYHoldJoystick(uint8_t bits);                                                 // As well as those
 uint8_t KEYGetJoystick(void);
