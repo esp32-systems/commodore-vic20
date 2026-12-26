@@ -67,7 +67,7 @@ static const struct {
     int (*get)(void);
     void (*set)(int value);
 } settings[] = {
-    { "hertz",50,60,MCHGetHertz,MCHSetHertz },
+    { "hertz",50,60,MCHGetChosenHertz,MCHSetHertz },
     { "memory",0,31,MCHGetBlocks,MCHSetBlocks },                                    // BLOCK_..., added
     { "display",50,60,SETGetDisplay,SETSetDisplay },
     { "turbo",0,1,_GetTurbo,_SetTurbo },

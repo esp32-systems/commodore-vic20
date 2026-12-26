@@ -438,7 +438,10 @@ static const MCHTIMING timings[2] = { { 1108405,71,312,32,16,240,24,288 },{ 1022
 MCHTIMING mchTiming = { 1108405,71,312,32,16,240,24,288 };
 static int hertz = 50;
 
-void MCHSetHertz(int n) { hertz = (n == 60) ? 60 : 50; }
+static int chosen = 50;
+void MCHSetHertz(int n) { hertz = chosen = (n == 60) ? 60 : 50; }
+void MCHUseHertz(int n) { hertz = (n == 0) ? chosen : n; }
+int MCHGetChosenHertz(void) { return chosen; }
 int MCHGetHertz(void) { return hertz; }
 void MCHSetBlocks(int n) { nextBlocks = n & 31; }
 int MCHGetBlocks(void) { return nextBlocks; }

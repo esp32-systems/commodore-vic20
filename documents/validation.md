@@ -46,3 +46,7 @@ At full speed, 50 frames a second, or 60 for NTSC.
 ## Version 1.1
 
 Two programs saved to a new tape were loaded again, by the PC, PAL and NTSC, and one by the board. A tape made by either is read by the other, and by version 1.0. 76 programs end with the same picture as in version 1.0.
+
+## Version 1.2
+
+On the PC, 26th December 2026. Astroblitz's NTSC and PAL versions were run in VICE 3.11 and here, for 6, 20 and 33 seconds of the VIC-20's time : the line of text that moves was in the same place, or within a letter or two. VICE's lines along the top are what its memory starts with. Twister loads from its tape and asks how many columns, as in VICE. The tests in `source/components/vic20/test` have nothing wrong.

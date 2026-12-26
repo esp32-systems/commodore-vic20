@@ -158,7 +158,7 @@ static bool _Contains(const char *name,const char *text) {
 }
 
 /**
- * @brief      How much memory something wants. A name can say so, as a collection's do : "[8k]".
+ * @brief      How much memory something wants. A name can say so, as a collection's do : "[8k]". It can say "(NTSC)" or "(PAL)" too.
  *
  * @param[in]  address  Where it is loaded, or 0 if nobody knows
  */
@@ -168,6 +168,7 @@ static void _ChooseMemory(const char *name,int address) {
     if (_Contains(name,"[3k") && blocks == 0) blocks = BLOCK_3K;
     if (_Contains(name,"[32k") || _Contains(name,"[35k")) blocks |= BLOCK_3K | BLOCK_5;
     MCHSetBlocks(blocks);
+    MCHUseHertz(_Contains(name,"(NTSC)") ? 60 : _Contains(name,"(PAL)") ? 50 : 0);
 }
 
 /**

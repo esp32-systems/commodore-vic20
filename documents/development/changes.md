@@ -1,7 +1,10 @@
 # Changes
 
-## 26th December 2026 : since version 1.1
+## 26th December 2026 : version 1.2
 
+- **A game whose file name has `(NTSC)` or `(PAL)` in it gets that machine**, and the next one the one that was set. Astroblitz's NTSC cartridge was slow, and in the corner of the picture, on a PAL machine. It is in VICE too.
+- **Twister's tape loads** : PLAY comes up for a second at the end of a tape, which its loader waits for.
+- `-memory` works with `-start` and `-load`.
 - **The board's green LED flashes while something loads.**
 - **The VIA's timer 1 doesn't go off again after a one shot** if free running is turned on later, until the timer is written. The Oric's ROM showed it.
 - **LOAD from the 1541 is quick** : the drive finds the file and opens it, and the rest is copied from the D64 in no time. "The 1541 loads" in the menu, and `-slowdrive`, make it a real one's speed.

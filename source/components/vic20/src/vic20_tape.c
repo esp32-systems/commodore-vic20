@@ -43,6 +43,7 @@ static int32_t size = 0,position = 0;                                           
 static int version = 0;
 static int tapeClock = 0;                                                           // What the lengths are of. 0 is the VIC-20's
 static bool isPlaying = false,motor = false;
+static int64_t upUntil = 0;                                                         // Its button is up until then
 static bool level = true;
 static int64_t flipAt = NEVER,stoppedWith = 0;
 static int32_t secondHalf = 0;
@@ -50,7 +51,7 @@ static bool canRecord = false,recording = false;
 static int waves = 0;                                                               // That have come one after another
 
 const char *TAPWhere(void) { return where; }
-bool TAPIsPlaying(void) { return isPlaying; }
+bool TAPIsPlaying(void) { return isPlaying && MCHNow() >= upUntil; }
 int64_t TAPNext(void) { return flipAt; }
 bool TAPIsTurning(void) { return isPlaying && motor; }
 int TAPPosition(void) { return (size == 0) ? 0 : (int)((int64_t)position * 100 / size); }
@@ -186,8 +187,9 @@ static void _Moving(int64_t now) {
 bool KEEPINRAM(TAPRun)(int64_t now) {
     while (flipAt <= now) {
         const int32_t n = _NextHalf();
-        if (n == 0) {                                                               // (Its button stays down if it can be recorded on.)
+        if (n == 0) {                                                               // Its button comes up, as Twister waits for. If it can be
             flipAt = NEVER;stoppedWith = 0;isPlaying = canRecord;
+            upUntil = now + MCH_CLOCK;                                              // recorded on it goes down again.
             LOG("The tape has ended");
             return true;
         }
@@ -201,7 +203,7 @@ void KEEPINRAM(TAPMotor)(bool on,int64_t now) {
     motor = on;_Moving(now);
 }
 
-void TAPPlay(bool on) { isPlaying = on && file >= 0;_Moving(MCHNow()); }
+void TAPPlay(bool on) { upUntil = 0;isPlaying = on && file >= 0;_Moving(MCHNow()); }
 
 static int32_t _NextWave(void) {
     const int32_t a = _NextHalf(),b = (a == 0) ? 0 : _NextHalf();

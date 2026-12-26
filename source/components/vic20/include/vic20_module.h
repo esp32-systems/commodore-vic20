@@ -52,6 +52,8 @@ void MCHSetROMs(const ROMFILE *roms);                                           
 void MCHReset(void);
 void MCHSetHertz(int hertz);                                                        // 50 or 60, from the next reset
 int MCHGetHertz(void);
+void MCHUseHertz(int hertz);                                                        // The same for one game, or 0 for what was set
+int MCHGetChosenHertz(void);                                                        // What was set
 void MCHSetBlocks(int blocks);                                                      // BLOCK_..., from the next reset
 int MCHGetBlocks(void);
 void MCHRunFrame(bool draw);

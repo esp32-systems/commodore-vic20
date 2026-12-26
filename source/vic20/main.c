@@ -59,11 +59,21 @@ static void _MoreMemory(int k) {
     MCHSetBlocks(((k % 8) ? BLOCK_3K : 0) | (k >= 8 ? BLOCK_1 : 0) | (k >= 16 ? BLOCK_2 : 0) | (k >= 24 ? BLOCK_3 : 0) | (k >= 32 ? BLOCK_3K : 0));
 }
 
-static void _Options(void) {
+static bool isGiven = false;                                                        // The machine was, in the options
+
+static void _Machine(void) {
     for (int i = 0;i < COMArgumentCount();i++) {
         const char *option = COMArgument(i),*value = COMArgument(i + 1);
-        if (strcmp(option,"-pal") == 0) MCHSetHertz(50);
-        if (strcmp(option,"-ntsc") == 0) MCHSetHertz(60);
+        if (strcmp(option,"-pal") == 0) { MCHSetHertz(50);isGiven = true; }
+        if (strcmp(option,"-ntsc") == 0) { MCHSetHertz(60);isGiven = true; }
+        if (strcmp(option,"-memory") == 0) { _MoreMemory(atoi(value));isGiven = true; }
+    }
+}
+
+static void _Options(void) {
+    _Machine();
+    for (int i = 0;i < COMArgumentCount();i++) {
+        const char *option = COMArgument(i),*value = COMArgument(i + 1);
         #ifdef CPU_DEBUGGER
         if (strcmp(option,"-debug") == 0) DBGStartStopped();
         #endif
@@ -72,7 +82,6 @@ static void _Options(void) {
         if (strcmp(option,"-turbo") == 0) MCHSetTurbo(true);
         if (value == NULL) continue;
         if (option[0] == '-' && atoi(option + 1) >= 8 && atoi(option + 1) < 8 + DRV_UNITS) disks[atoi(option + 1) - 8] = value;
-        if (strcmp(option,"-memory") == 0) _MoreMemory(atoi(value));
         if (strcmp(option,"-cart") == 0) {
             if (cartridges++ == 0) CARInsert("");                                   // (Not with the settings' one)
             if (!CARInsert(value)) LOG("%s can't be used as a cartridge",value);
@@ -173,6 +182,7 @@ int MAINPROGRAM(void) {
     MCHReset();
     if (startFile != NULL && !PRGRunFile(startFile)) LOG("%s can't be started",startFile);
     if (loadFile != NULL && !_Load()) LOG("%s can't be started",loadFile);
+    if (isGiven && (startFile != NULL || loadFile != NULL)) { _Machine();MCHReset(); } // What the options say goes before what it chose.
     if (speed >= 0) MCHSetSpeed(speed);
     #ifndef RUNTIME
     LOG("Internal memory : %d free, %d of it for DMA",(int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),

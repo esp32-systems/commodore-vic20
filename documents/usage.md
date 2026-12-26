@@ -40,6 +40,8 @@ Print Screen opens the menu. "Start a file" takes any of these :
 | `.tap` | A tape, to load from or save on. While it turns everything is as fast as it can be |
 | `.d64` `.g64` `.d71` `.d81` | A disk. Its first program is started |
 
+**PAL or NTSC.** If the file's name has `(NTSC)` or `(PAL)` in it, it gets that one. The next game gets what the menu has. A game for the other one runs at the wrong speed, and its picture isn't in the middle.
+
 **Memory.** Many games want some added, and others don't work with it. If the file's name has `[8k]` in it, or 3, 16, 24, 32 or 35, that much is given. If not, it is worked out from where the program goes. Only the program knows if it needs more, so if a game doesn't start, change "Memory added" in the menu and use "Restart", or put it in the name.
 
 `[sys 8192]` in the name starts it with that instead of `RUN`.
