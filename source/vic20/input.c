@@ -61,6 +61,7 @@ static void _Paddles(void) {
     int32_t x,y,buttons;
     if (!HIDGetMouseMovement(&x,&y) || !useMouse) return;
     HIDGetMouseStatus(NULL,NULL,&buttons);
+    buttons = (buttons & 1) | ((buttons & 4) >> 1) | ((buttons & 2) << 1);      // Here 2 is the right one, and 4 the middle one.
     at[0] -= x;at[1] -= y;
     for (int i = 0;i < 2;i++) at[i] = (at[i] < 0) ? 0 : (at[i] > 256 * MOUSE_SLOWER - 1) ? 256 * MOUSE_SLOWER - 1 : at[i];
     KEYSetPaddles(at[0] / MOUSE_SLOWER,at[1] / MOUSE_SLOWER,((buttons & 1) ? JOY_LEFT : 0) | ((buttons & 2) ? JOY_RIGHT : 0));
