@@ -61,6 +61,21 @@ Print Screen opens the menu. "Start a file" takes any of these :
 | Ctrl-F12 | Turbo |
 | Ctrl-Escape | Restart, as if it was turned off and on |
 
+## The debugger
+
+| | |
+| --- | --- |
+| Scroll Lock | Stop, and run again |
+| F5, Escape | Run |
+| F7, F8 | One instruction, or over a call |
+| F9 | A breakpoint at the top line, or none |
+| F2 | Back to where it is |
+| F1 | Restart |
+| F3, then F4 and F6 | The memory is a page of the RAM, and the one before or after |
+| 0-9, A-F | The code's address. With Shift, the memory's |
+| Up, Down | The memory, a screenful back or on |
+| Tab, held | The picture |
+
 ## The VIC-20's keys
 
 F1 to F8 and the letters are where you expect. These are different :
@@ -97,4 +112,8 @@ Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic2
 
 ## Controlling it from the PC
 
-`source/scripts/control.py -h` lists what it can do : copy files, start them, press keys, take pictures, read memory and measure. `--port tcp:localhost:6565` is for the PC version, started with `-control`.
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
+
+```
+control.py shot   save the display, as shot.png
+```

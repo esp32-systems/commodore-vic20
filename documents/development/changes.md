@@ -1,5 +1,11 @@
 # Changes
 
+## Not released yet
+
+- The mouse's right button is the right one. It was the middle one.
+- **`control.py` is the same in every one of these emulators.** What is only for this one is in `machine.py`, beside it. All the commands are in `documents/control.md`. Some have changed : `run` takes its frames in decimal. It can `try` a file from the PC, and `shot` takes PNG or PPM.
+- **The debugger's keys are the same in every one of these emulators.** Up and Down move its memory, and Escape runs it. They are all in `documents/usage.md`.
+
 ## 26th December 2026 : version 1.2
 
 - **A game whose file name has `(NTSC)` or `(PAL)` in it gets that machine**, and the next one the one that was set. Astroblitz's NTSC cartridge was slow, and in the corner of the picture, on a PAL machine. It is in VICE too.
