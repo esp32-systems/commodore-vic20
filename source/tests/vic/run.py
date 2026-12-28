@@ -49,7 +49,7 @@ def Picture(work,test,machine):
 #
 def Compare(name,machine,xvic,data):
     from PIL import Image
-    roms = os.path.join(os.path.dirname(name),"roms","commodore-vic20")
+    roms = os.path.join(os.path.dirname(name),"commodore-vic20","system")
     cycles = (71 * 312 if machine == "pal" else 65 * 261) * FRAMES + 400
     subprocess.run([xvic,"-default","-directory",data,"+sound","-" + machine,"-kernal",os.path.join(roms,"kernal.901486-07.bin"),"-chargen",os.path.join(roms,"chargen-901460-03.bin"),
                     "-limitcycles",str(cycles),"-exitscreenshot",name + ".png","-cartA",name + ".a0"],stdout = subprocess.DEVNULL,stderr = subprocess.DEVNULL)
@@ -64,7 +64,7 @@ def Main():
     results,wrong = [],0
     expected = dict(line.split() for line in open(EXPECTED)) if os.path.exists(EXPECTED) else {}
     with tempfile.TemporaryDirectory() as work:
-        MakeROMs(os.path.join(work,"roms","commodore-vic20"))
+        MakeROMs(os.path.join(work,"commodore-vic20","system"))
         for test in viccart.TESTS:
             for machine in ("pal","ntsc"):
                 name = Picture(work,test,machine)

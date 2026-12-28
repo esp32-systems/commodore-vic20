@@ -2,7 +2,7 @@
 
 They aren't included, as they are copyright.
 
-**Put them in `/roms/commodore-vic20` on the SD card.** On a PC that is `roms/commodore-vic20`, in the directory that the program is in, or `build/roms/commodore-vic20` if you built it yourself.
+**Put them in `/commodore-vic20/system` on the SD card.** On a PC that is `roms/commodore-vic20`, in the directory that the program is in, or `build/roms/commodore-vic20` if you built it yourself.
 
 | File | Size | | SHA-256 |
 | --- | --- | --- | --- |

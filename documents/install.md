@@ -28,7 +28,7 @@ If you build it yourself, the file is `source/vic20/build/board/p4/firmware.fact
 
 ### Adding the ROMs
 
-Put the board's SD card in your PC. Create a folder on it called `roms`, and inside that a folder called `vic20`. Copy the ROM files into the `vic20` folder, then put the card back in the board and restart it.
+Put the board's SD card in your PC. Create a folder on it called `commodore-vic20`, and inside that a folder called `system`. Copy the ROM files into the `system` folder, then put the card back in the board and restart it.
 
 If one is missing, the screen says which, and the emulator starts when it is there.
 
@@ -49,7 +49,7 @@ sudo usermod -aG dialout $USER
 There is nothing to install: the emulator runs from its own folder.
 
 1. Unpack the Windows download into a folder, such as `C:\vic20`. Keep `vic20.exe` and `SDL3.dll` together.
-2. In that folder, create a folder called `roms`, and inside that a folder called `vic20`.
+2. In that folder, create a folder called `roms`, and inside that a folder called `commodore-vic20`.
 3. Copy the ROM files into it.
 4. Double-click `vic20.exe`. BASIC appears in a few seconds.
 
