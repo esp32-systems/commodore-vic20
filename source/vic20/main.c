@@ -163,7 +163,7 @@ int MAINPROGRAM(void) {
     SNDInitialise();
     if (!VIDInitialise()) { LOG("Not enough memory");return 1; }
     CTLSetWaiting(true);
-    if (!ROMLoad("vic20",roms,CTLUpdate)) return 1;
+    if (!ROMLoad("commodore-vic20",roms,CTLUpdate)) return 1;
     MCHSetROMs(roms);
     for (int i = 0;i < MCH_ROMS;i++) if (i != ROM_1541) ROMFree(&roms[i]);
     CTLSetWaiting(false);

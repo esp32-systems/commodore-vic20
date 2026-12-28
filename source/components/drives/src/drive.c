@@ -1143,7 +1143,7 @@ void DRVReset(void) {
     static bool first = true;
     for (int i = 0;i < DRV_UNITS;i++) {
         UNIT *u = &units[i];
-        if (first) { strcpy(u->dir,_IsDirectory("/vic20") ? "/vic20" : "/");u->inImage = false; }
+        if (first) { strcpy(u->dir,_IsDirectory("/commodore-vic20") ? "/commodore-vic20" : "/");u->inImage = false; }
         _CloseAll(u);
         u->naming = -1;u->commandLength = u->answerLength = 0;
         _Status(u,73,"CBM DOS V2.6 1541",0,0);

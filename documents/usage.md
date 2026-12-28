@@ -95,7 +95,7 @@ F1 to F8 and the letters are where you expect. These are different :
 
 ## The menu
 
-Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic20.cfg`, which is in `/vic20` on the board.
+Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic20.cfg`, which is in `/commodore-vic20` on the board.
 
 - **RESTORE key** presses it, for a keyboard that hasn't got a Page Down.
 - **Load and run the tape** restarts, and types what the tape needs. If there isn't one in, it asks for a file. "Memory added" stays as you set it, unless the tape's name says.

@@ -19,7 +19,7 @@ from control import *
 
 NAME = "the VIC-20"
 GREETING = "VIC20CONTROL"
-ROMS = "vic20"
+ROMS = "commodore-vic20"
 HAS = "start try turbo sound profile regs load type joy mouse nmi screen"
 FRAME_RATE = 1108405 / (312 * 71)   # 50.04 frames a second
 REGISTERS = ["A","X","Y","S","P","PC"]
@@ -28,7 +28,7 @@ JOYSTICK = { "up":1,"down":2,"left":4,"right":8,"fire":16 }
 PLAYERS = {}
 DRIVES = { "8":"8","9":"9","10":"A","11":"B" }
 CART_WORD = "CARTRIDGE"
-START_DIRECTORY = "/vic20"
+START_DIRECTORY = "/commodore-vic20"
 TYPING = (5,0)
 
 ALIASES.update({ "memory":"ram" }) # Old words for them
