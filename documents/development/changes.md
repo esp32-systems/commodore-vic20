@@ -3,6 +3,7 @@
 ## 28th December 2026 : version 1.4
 
 - **On the SD card, everything is in `/commodore-vic20`** : the ROMs in `/commodore-vic20/system`, which were in `/roms`. It was `/vic20` for the rest. Move yours, or it won't find them.
+- **The menu's lists start in `/commodore-vic20`**, if it is there and nothing has been chosen yet, and not at the top of the card.
 
 ## 28th December 2026 : version 1.3
 
