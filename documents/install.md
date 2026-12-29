@@ -28,7 +28,7 @@ If you build it yourself, the file is `source/vic20/build/board/p4/firmware.fact
 
 ### Adding the ROMs
 
-Put the board's SD card in your PC. Create a folder on it called `commodore-vic20`, and inside that a folder called `system`. Copy the ROM files into the `system` folder, then put the card back in the board and restart it.
+Put the board's SD card in your PC. Create a folder on it called `systems`, inside that one called `roms`, and inside that one called `commodore-vic20`. Copy the ROM files into the `commodore-vic20` folder, then put the card back in the board and restart it.
 
 If one is missing, the screen says which, and the emulator starts when it is there.
 

@@ -1,14 +1,12 @@
 # Changes
 
-## Since version 1.4
+## 29th December 2026 : version 1.4
 
+- **On the SD card, the ROMs go in `/systems/roms/commodore-vic20`**, which were in `/roms`. **Everything else is in `/commodore-vic20`**, which was `/vic20`. Move yours, or it won't find them.
 - **A program with a tape loader of its own finds its waves the right way up** after the quick LOAD that brought it in. For about half of tapes they were upside down, so what it measured was the end of one wave and the start of the next.
 - **A quick tap of Scroll Lock always stops it for the debugger**, and quick taps of the debugger's own keys work too. One that was let go before the debugger looked was missed.
-
-## 28th December 2026 : version 1.4
-
-- **On the SD card, everything is in `/commodore-vic20`** : the ROMs in `/commodore-vic20/system`, which were in `/roms`. It was `/vic20` for the rest. Move yours, or it won't find them.
 - **The menu's lists start in `/commodore-vic20`**, if it is there and nothing has been chosen yet, and not at the top of the card.
+- **The lists of files show everything.** What can't be used here is grey, after the rest.
 
 ## 28th December 2026 : version 1.3
 
