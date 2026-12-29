@@ -3,6 +3,7 @@
 ## Since version 1.4
 
 - **A program with a tape loader of its own finds its waves the right way up** after the quick LOAD that brought it in. For about half of tapes they were upside down, so what it measured was the end of one wave and the start of the next.
+- **A quick tap of Scroll Lock always stops it for the debugger**, and quick taps of the debugger's own keys work too. One that was let go before the debugger looked was missed.
 
 ## 28th December 2026 : version 1.4
 
