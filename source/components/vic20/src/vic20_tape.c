@@ -231,7 +231,11 @@ int TAPReadBlock(uint8_t *to,int most,int wanted,bool exactly) {
     int count;
     secondHalf = 0;
     do count = CBTReadBlock(&tape,to,most); while (count != 0 && exactly && count != wanted);
-    if (count >= wanted) { stoppedWith = 0;if (flipAt != NEVER) flipAt = MCHNow() + MCH_CLOCK / 30;return count; }
+    if (count >= wanted) {
+        stoppedWith = 0;level = true;                                               // The next is a wave's first half, which goes down.
+        if (flipAt != NEVER) flipAt = MCHNow() + MCH_CLOCK / 30;
+        return count;
+    }
     _Seek(was);
     return 0;
 }

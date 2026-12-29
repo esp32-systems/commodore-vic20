@@ -223,6 +223,7 @@ static bool _QuickTape(void) {
     const bool ok = TAPReadBlock(data,MOST_BLOCK,wanted,isBuffer) > 0;
     if (ok) {
         uint8_t status = 0;
+        VIASetControlLine(&via2,VIA_CA1,true,clock);                                // As TAPReadBlock() leaves it
         for (int i = 0;i < wanted;i++) if (MCHPeek(0x93) == 0) _Store(start + i,data[i]); else if (MCHPeek(start + i) != data[i]) status = 0x10;
         MCHPoke(0x90,MCHPeek(0x90) | status);
         MCHPoke(0xC0,1);                                                            // (The motor is the program's to turn on, not the button's.)

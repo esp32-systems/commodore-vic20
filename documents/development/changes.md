@@ -1,5 +1,9 @@
 # Changes
 
+## Since version 1.4
+
+- **A program with a tape loader of its own finds its waves the right way up** after the quick LOAD that brought it in. For about half of tapes they were upside down, so what it measured was the end of one wave and the start of the next.
+
 ## 28th December 2026 : version 1.4
 
 - **On the SD card, everything is in `/commodore-vic20`** : the ROMs in `/commodore-vic20/system`, which were in `/roms`. It was `/vic20` for the rest. Move yours, or it won't find them.
