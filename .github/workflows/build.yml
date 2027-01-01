@@ -59,7 +59,7 @@ jobs:
       - name: Build
         run: CMAKE_PREFIX_PATH="$HOME/sdl" make -C source/vic20 emulator
       - name: Test the parts that need no ROMs
-        run: for part in vic20 cpu6502; do make -C source/components/$part/test test; done; python3 source/tests/vic/run.py
+        run: make -C source/shared/parts/6502/test test && for part in vic20; do make -C source/components/$part/test test; done; python3 source/tests/vic/run.py
       - name: Put it together
         run: |
           mkdir -p out && cp build/vic20 LICENSE NOTICE documents/*.md out/

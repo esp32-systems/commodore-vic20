@@ -14,7 +14,7 @@
 #include <stdbool.h>
 #include "roms_module.h"
 #include "cpu6502.h"
-#include "via_module.h"
+#include "6522.h"
 
 typedef struct {
     int clock,line,lines;                                                           // Cycles a second, and in a line. Lines
