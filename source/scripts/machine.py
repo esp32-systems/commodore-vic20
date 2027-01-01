@@ -28,7 +28,7 @@ JOYSTICK = { "up":1,"down":2,"left":4,"right":8,"fire":16 }
 PLAYERS = {}
 DRIVES = { "8":"8","9":"9","10":"A","11":"B" }
 CART_WORD = "CARTRIDGE"
-START_DIRECTORY = "/commodore-vic20"
+START_DIRECTORY = "/software/commodore-vic20"
 TYPING = (5,0)
 
 ALIASES.update({ "memory":"ram" }) # Old words for them
