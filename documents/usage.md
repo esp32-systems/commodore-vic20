@@ -32,24 +32,24 @@ It needs a C compiler, CMake and SDL3. `build/vic20 --help` lists the options.
 
 ## Starting a game
 
-Print Screen opens the menu. "Start a file" takes any of these :
+Ctrl-F11 opens the menu. "Start a file" takes any of these :
 
 | | |
 | --- | --- |
 | `.prg` | A program. A cartridge that was saved as one is known by where it goes |
-| `.crt` `.bin` `.rom` | A cartridge |
+| `.crt` `.bin` `.rom` `.20` `.40` `.60` `.a0` `.b0` | A cartridge. The last five say where it goes |
 | `.tap` | A tape, to load from or save on. While it turns everything is as fast as it can be |
 | `.d64` `.g64` `.d71` `.d81` | A disk. Its first program is started |
 
 **PAL or NTSC.** If the file's name has `(NTSC)` or `(PAL)` in it, it gets that one. The next game gets what the menu has. A game for the other one runs at the wrong speed, and its picture isn't in the middle.
 
-**Memory.** Many games want some added, and others don't work with it. If the file's name has `[8k]` in it, or 3, 16, 24, 32 or 35, that much is given. If not, it is worked out from where the program goes. Only the program knows if it needs more, so if a game doesn't start, change "Memory added" in the menu and use "Restart", or put it in the name.
+**Memory.** Many games want some added, and others don't work with it. If the file's name has `[8k]` in it, or 3, 16, 24, 32 or 35, that much is given. `[use memory-settings block 5]` adds the 8K at `$A000`. If not, it is worked out from where the program goes. Only the program knows if it needs more, so if a game doesn't start, change "Memory added" in the menu and start the same file again, which keeps it, or put it in the name. Any other file has what it needs worked out again. What a game was given isn't kept : the next time, BASIC has what you set in the menu.
 
 `[sys 8192]` in the name starts it with that instead of `RUN`.
 
 **A cartridge in pieces** is two or more files, whose names are the same but for the address, such as `[2000]` and `[A000]`. Keep them in one directory. Starting one brings in the others.
 
-**A program in pieces** loads the rest from drive 8, which is made the directory that it is in.
+**A program in pieces** loads the rest from drive 8, which is made the directory that it is in, unless a disk's file is in the drive. Choose "(this directory)" for drive 8 then.
 
 **50Hz or 60Hz.** A game made for one may be off the centre of the screen with the other. Some have their own keys for that.
 
@@ -57,7 +57,7 @@ Print Screen opens the menu. "Start a file" takes any of these :
 
 | | |
 | --- | --- |
-| Print Screen | The menu |
+| Ctrl-F11 | The menu |
 | Scroll Lock | The debugger |
 | Ctrl-F12 | Turbo |
 | Ctrl-Escape | Restart, as if it was turned off and on |
@@ -88,7 +88,7 @@ F1 to F8 and the letters are where you expect. These are different :
 | Insert | Pound | Page Down | RESTORE |
 | Delete | Up arrow | `` ` `` | Left arrow |
 | `[` `]` | `@` `*` | `'` `=` | `:` `=` |
-| `-` | `-` | `\` | `+` |
+| `-` | `-` | `\`, or `#` by RETURN | `+` |
 
 **The joystick** is the numeric keypad : 8, 2, 4 and 6 move, and 0, 5 or Enter fires. A gamepad works too.
 
@@ -113,7 +113,7 @@ Arrow keys move and change, and RETURN chooses. What you choose is kept in `vic2
 
 ## Controlling it from the PC
 
-`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. In the Windows and Linux downloads it is beside the emulator, as `control.py`, and needs Python 3. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
 
 ```
 control.py shot   save the display, as shot.png

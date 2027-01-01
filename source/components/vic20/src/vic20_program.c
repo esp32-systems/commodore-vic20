@@ -12,7 +12,8 @@
 //      A cartridge can be in up to four pieces : each file says where it goes, by its first two bytes or its name.
 //
 //      A program is put in memory once BASIC is ready, and RUN is typed. How much memory it wants is from its address : $1001 is BASIC's
-//      with none added, $0401 with 3K, and $1201 with 8K or more. A disk's first program's is looked at too.
+//      with none added, $0401 with 3K, and $1201 with 8K or more, as is anything from $2000. A disk's first program's is looked at too.
+//      The same file started again keeps the memory that there is, as that is what was worked out, or what the menu has been given since.
 //
 
 #include <stdio.h>
@@ -40,6 +41,7 @@ static bool playNext = false;                                                   
 static const char *typing = NULL;                                                   // What to type then
 static int startAt = 0;                                                             // What to SYS instead, or 0
 static int readyFrames = 0;
+static char last[FS_MAXFILENAMESIZE+1] = "";                                        // What the memory was chosen for
 
 static void *_Allocate(int size) {
     #ifdef RUNTIME
@@ -57,6 +59,11 @@ static void *_Allocate(int size) {
 
 const char *CARWhere(int n) { return (n >= 0 && n < PIECES) ? pieces[n].where : ""; }
 
+/**
+ * @brief      What the KERNAL looks for at $A000, to start a cartridge. (16K in one file can be 8K for somewhere lower, then that.)
+ */
+static bool _StartsItself(const uint8_t *data) { return memcmp(data + 4,"A0\xC3\xC2\xCD",5) == 0; }
+
 static bool _IsPlace(int a) { return a == 0x2000 || a == 0x4000 || a == 0x6000 || a == 0x7000 || a == 0xA000 || a == 0xB000; }
 
 /**
@@ -73,7 +80,7 @@ static uint16_t _Place(const char *name,const uint8_t *data,int size,int *skip) 
     const int first = data[0] | (data[1] << 8);
     *skip = 0;
     if (_IsPlace(first) && (size & 0xFF) != 0) { *skip = 2;return first; }
-    if (size >= 9 && memcmp(data + 4,"A0\xC3\xC2\xCD",5) == 0) return 0xA000;       // What the KERNAL looks for there
+    if (size >= 9 && _StartsItself(data)) return 0xA000;
     uint16_t found = 0;
     for (unsigned i = 0;i < sizeof(names) / sizeof(names[0]);i++) {
         const int length = strlen(names[i].text);
@@ -107,6 +114,7 @@ int CARLoad(uint8_t *memory) {
         for (int at = 0;at < pieces[i].size && pieces[i].data != NULL;at += 256) {  // After $7FFF it is $A000.
             int a = pieces[i].address + at;
             if (a >= 0x8000 && pieces[i].address < 0x8000) a += 0x2000;
+            if (at >= 0x2000 && pieces[i].size == 0x4000 && pieces[i].address < 0x6000 && _StartsItself(pieces[i].data + 0x2000)) a = 0xA000 + at - 0x2000;
             if (a >= 0xC000) break;
             memcpy(memory + a,pieces[i].data + at,(pieces[i].size - at < 256) ? pieces[i].size - at : 256);
             filled |= (a >= 0xA000) ? BLOCK_5 : (a >= 0x6000) ? BLOCK_3 : (a >= 0x4000) ? BLOCK_2 : BLOCK_1;
@@ -163,13 +171,23 @@ static bool _Contains(const char *name,const char *text) {
  * @param[in]  address  Where it is loaded, or 0 if nobody knows
  */
 static void _ChooseMemory(const char *name,int address) {
-    int blocks = (address == 0x1201) ? ALL_BLOCKS : (address == 0x0401) ? BLOCK_3K : 0;
-    if (_Contains(name,"[8k") || _Contains(name,"[16k") || _Contains(name,"[24k") || _Contains(name,"[32k") || _Contains(name,"[35k")) blocks = ALL_BLOCKS;
+    if (strcmp(name,last) == 0) return;
+    snprintf(last,sizeof(last),"%s",name);
+    int blocks = (address == 0x1201 || address >= 0x2000) ? ALL_BLOCKS : (address == 0x0401) ? BLOCK_3K : 0;
+    if (_Contains(name,"[24k") || _Contains(name,"[32k") || _Contains(name,"[35k")) blocks = ALL_BLOCKS;
+    if (_Contains(name,"[16k")) blocks = BLOCK_1 | BLOCK_2;                         // (Strategic Advance won't start with more.)
+    if (_Contains(name,"[8k")) blocks = BLOCK_1;
     if (_Contains(name,"[3k") && blocks == 0) blocks = BLOCK_3K;
     if (_Contains(name,"[32k") || _Contains(name,"[35k")) blocks |= BLOCK_3K | BLOCK_5;
-    MCHSetBlocks(blocks);
+    if (_Contains(name,"[use memory") && _Contains(name,"5]")) blocks |= BLOCK_5;   // "[use memory-settings block 1,5]"
+    MCHUseBlocks(blocks);
     MCHUseHertz(_Contains(name,"(NTSC)") ? 60 : _Contains(name,"(PAL)") ? 50 : 0);
 }
+
+/**
+ * @brief      It has been taken out, so the memory and PAL or NTSC are what the menu has again.
+ */
+void PRGForget(void) { last[0] = '\0';MCHUseBlocks(MCHGetChosenBlocks());MCHUseHertz(0); }
 
 /**
  * @brief      The other files of a cartridge in pieces : the same name, but for where it says that the piece goes.
@@ -192,7 +210,7 @@ static void _AddOthers(const char *path) {
  * @brief      Start a program, or a cartridge. Where a program is to be loaded says how much memory it expects there to be.
  */
 bool PRGRun(const char *name,const uint8_t *data,int size) {
-    if (size < 3) return false;
+    if (size < 3 || _IsType(name,".tap .d64 .g64 .d71 .d81 ")) return false;        // (Those have to be on the storage.)
     const int address = data[0] | (data[1] << 8);
     PRGCancel();
     if (_IsType(name,".crt .a0 .20 .40 .60 .b0 .bin .rom ") || (_IsPlace(address) && address >= 0x4000)) {
@@ -215,14 +233,14 @@ bool PRGRun(const char *name,const uint8_t *data,int size) {
 }
 
 /**
- * @brief      Start the tape that is in. The memory stays as it was set, unless its name says.
+ * @brief      Start the tape that is in. The memory is what was set, unless its name says.
  */
 bool PRGRunTape(void) {
     char path[FS_MAXFILENAMESIZE+1];
-    const int blocks = MCHGetBlocks();
+    const int blocks = MCHGetChosenBlocks();
     snprintf(path,sizeof(path),"%s",TAPWhere());
     if (!PRGRunFile(path)) return false;
-    if (MCHGetBlocks() == 0 && blocks != 0) { MCHSetBlocks(blocks);MCHReset(); }
+    if (MCHGetBlocks() == 0 && blocks != 0) { MCHUseBlocks(blocks);MCHReset(); }
     return true;
 }
 
@@ -244,9 +262,9 @@ bool PRGRunFile(const char *path) {
     }
     uint8_t *data = _ReadAll(path,&size);
     const char *slash = strrchr(path,'/');
-    if (slash != NULL && !DRVIsImage(0)) {
+    if (!DRVIsImage(0)) {
         char directory[FS_MAXFILENAMESIZE+1];
-        snprintf(directory,sizeof(directory),"%.*s",(slash == path) ? 1 : (int)(slash - path),path);// Drive 8 is where it is, for its other files.
+        snprintf(directory,sizeof(directory),"%.*s",(slash == NULL || slash == path) ? 1 : (int)(slash - path),(slash == NULL) ? "/" : path);// Drive 8 is where it is, for its other files.
         DRVInsert(0,directory);
     }
     const bool ok = data != NULL && PRGRun(path,data,size);

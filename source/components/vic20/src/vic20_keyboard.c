@@ -15,7 +15,7 @@
 //      Insert          Pound                   Page Down       RESTORE
 //      Delete          Up arrow                `               Left arrow
 //      [  ]            @  *                    '  =            :  =
-//      \               +
+//      \               + (and the two keys that only ISO keyboards have, as one of them is \ on a British one)
 //
 //      The numeric keypad is the joystick.
 //
@@ -40,7 +40,7 @@ static const uint8_t keyMap[][2] = {
     { KEY_5,0x20 },{ KEY_R,0x21 },{ KEY_D,0x22 },{ KEY_6,0x23 },{ KEY_C,0x24 },{ KEY_F,0x25 },{ KEY_T,0x26 },{ KEY_X,0x27 },
     { KEY_7,0x30 },{ KEY_Y,0x31 },{ KEY_G,0x32 },{ KEY_8,0x33 },{ KEY_B,0x34 },{ KEY_H,0x35 },{ KEY_U,0x36 },{ KEY_V,0x37 },
     { KEY_9,0x40 },{ KEY_I,0x41 },{ KEY_J,0x42 },{ KEY_0,0x43 },{ KEY_M,0x44 },{ KEY_K,0x45 },{ KEY_O,0x46 },{ KEY_N,0x47 },
-    { KEY_BACKSLASH,0x50 },{ KEY_P,0x51 },{ KEY_L,0x52 },{ KEY_MINUS,0x53 },{ KEY_DOT,0x54 },{ KEY_APOSTROPHE,0x55 },
+    { KEY_BACKSLASH,0x50 },{ KEY_HASHTILDE,0x50 },{ KEY_102ND,0x50 },{ KEY_P,0x51 },{ KEY_L,0x52 },{ KEY_MINUS,0x53 },{ KEY_DOT,0x54 },{ KEY_APOSTROPHE,0x55 },
     { KEY_LEFTBRACE,0x56 },{ KEY_COMMA,0x57 },
     { KEY_INSERT,0x60 },{ KEY_RIGHTBRACE,0x61 },{ KEY_SEMICOLON,0x62 },{ KEY_HOME,0x63 },{ KEY_RIGHTSHIFT,0x64 },
     { KEY_EQUAL,0x65 },{ KEY_DELETE,0x66 },{ KEY_SLASH,0x67 },
@@ -84,7 +84,7 @@ static const uint8_t typeSpecial[][2] = {                                       
 
 static char typing[512];
 static int typeAt = -1,typeFrame = 0,typeWait = 0;                                  // -1 : not typing
-static bool waitForUp = false;                                                      // The menu's RETURN may still be down
+static bool waitForUp = false;                                                      // The menu's RETURN or Escape may still be down
 
 /**
  * @brief      Type some text : a key every 5 frames.
@@ -93,6 +93,11 @@ void KEYType(const char *text) {
     strncpy(typing,text,sizeof(typing) - 1);
     typeAt = 0;typeFrame = typeWait = 0;waitForUp = true;
 }
+
+/**
+ * @brief      The VIC-20 doesn't see the keys that are down now, until all have been let go : they were for the menu.
+ */
+void KEYWaitForRelease(void) { waitForUp = true; }
 bool KEYIsTyping(void) { return typeAt >= 0; }
 bool KEYIsWaiting(void) { return waitForUp; }                                       // For the keys to be let go
 
@@ -140,7 +145,7 @@ bool KEYRestore(void) { return restore; }
 
 void KEYUpdate(void) {
     memset(matrix,0xFF,sizeof(matrix));
-    if (waitForUp) {                                                                // Before typing : or BASIC sees it again and again
+    if (waitForUp) {                                                                // Before typing, or BASIC sees it again and again. Escape is RUN/STOP
         waitForUp = false;
         for (unsigned i = 0;i < sizeof(keyMap) / 2;i++) waitForUp |= KBDIsUSBKeyDown(keyMap[i][0]);
         if (waitForUp) { joystick = pads | held | paddleBits;restore = false;return; }

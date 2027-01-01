@@ -9,12 +9,12 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Print Screen opens it, over the VIC-20's display, and the VIC-20 stops (and is silent) while it is open.
+//      Ctrl-F11 opens it, over the VIC-20's display, and the VIC-20 stops (and is silent) while it is open.
 //
 //          Up, down                        Move
 //          Return                          Do what is chosen, or change it
 //          Left, right                     Change it
-//          Print Screen or Escape          Close it
+//          Ctrl-F11 or Escape          Close it
 //
 //      The keyboard's handler only puts keys in a queue. They are used by the task that runs the VIC-20, so
 //      nothing changes in the middle of a frame. (From the Spectrum Next emulator's next_menu.c.)
@@ -158,9 +158,9 @@ static int _FindMemory(void) {
     return -1;
 }
 static void _Memory(char *buffer,int size) { const int i = _FindMemory();snprintf(buffer,size,"%s",(i < 0) ? "Something else" : memories[i].name); }
-static void _ChangeMemory(int direction) { MCHSetBlocks(memories[(_FindMemory() + direction + MEMORIES) % MEMORIES].blocks);_Say("Restart it now"); }
+static void _ChangeMemory(int direction) { MCHSetBlocks(memories[(_FindMemory() + direction + MEMORIES) % MEMORIES].blocks);_Say("Restart, or start the file again"); }
 static void _Hertz(char *buffer,int size) { snprintf(buffer,size,"%s",(MCHGetHertz() == 60) ? "60Hz (NTSC)" : "50Hz (PAL)"); }
-static void _ChangeHertz(int direction) { MCHSetHertz(110 - MCHGetHertz());_Say("Restart it now"); }
+static void _ChangeHertz(int direction) { MCHSetHertz(110 - MCHGetHertz());_Say("Restart, or start the file again"); }
 
 static void _Speed(char *buffer,int size) {
     const int speed = MCHGetSpeed();
@@ -252,7 +252,7 @@ _Static_assert(FIRST_ROW + sizeof(items) / sizeof(ITEM) <= ROWS - 2,"The menu is
 
 static bool _IsWanted(const char *name) {
     static const char *disks[] = { ".d64",".d71",".d81",".g64",NULL },*cartridges[] = { ".crt",".prg",".a0",".b0",".20",".40",".60",".bin",".rom",NULL };
-    static const char *tapes[] = { ".tap",NULL },*all[] = { ".prg",".crt",".a0",".tap",".d64",".g64",".d71",".d81",NULL };
+    static const char *tapes[] = { ".tap",NULL },*all[] = { ".prg",".crt",".a0",".b0",".20",".40",".60",".bin",".rom",".tap",".d64",".g64",".d71",".d81",NULL };
     const char **types = (browsingFor == CARTRIDGE) ? cartridges : (browsingFor == TAPE) ? tapes : (browsingFor == START) ? all : disks;
     const char *type = strrchr(name,'.');
     if (type == NULL) return false;
@@ -282,7 +282,9 @@ static void _Browse(int what) {
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
-    snprintf(directory,sizeof(directory),"%s",(what >= 0) ? DRVWhere(what) : (what == CARTRIDGE && CARWhere(0)[0]) ? CARWhere(0) : (what == TAPE && TAPWhere()[0]) ? TAPWhere() : lastStart[0] ? lastStart : DRVWhere(0)); // It starts where the drive is.
+    const char *from = (what >= 0) ? DRVWhere(what) : (what == CARTRIDGE && CARWhere(0)[0]) ? CARWhere(0) : (what == TAPE && TAPWhere()[0]) ? TAPWhere() : lastStart[0] ? lastStart : DRVWhere(0); // It starts where the drive is.
+    snprintf(directory,sizeof(directory),"%s",from);
+    if (directory[0] != '/') { memmove(directory + 1,directory,sizeof(directory) - 2);directory[0] = '/'; } // (-cart and -tape can be given one without it.)
     char *slash = strrchr(directory,'/');
     slash[(slash == directory) ? 1 : 0] = '\0';
     _StartAtHome();
@@ -336,7 +338,8 @@ static void _ChooseEntry(void) {
         return;
     }
     if (browsingFor == CARTRIDGE) {
-        const bool ok = CARInsert((strcmp(e->name,NO_CARTRIDGE) == 0) ? "" : name);
+        const bool isNone = strcmp(e->name,NO_CARTRIDGE) == 0,ok = CARInsert(isNone ? "" : name);
+        if (isNone) PRGForget();
         settingsChanged = true;browsing = false;
         if (ok) _Reset(); else _Say("It can't be used");
         return;
@@ -426,6 +429,7 @@ static void _Close(void) {
     open = browsing = false;
     if (settingsChanged && !SETSave()) LOG("Can't save the settings");
     settingsChanged = false;
+    KEYWaitForRelease();                                                            // (Escape would stop a BASIC program.)
     MCHPause(wasPaused);SNDMute(wasPaused);
     if (DSPGetFrameBuffer() != NULL) {                                              // (The picture may not cover it.)
         DSPFillRect(BOX_X,BOX_Y,BOX_WIDTH,BOX_HEIGHT,0);
@@ -477,7 +481,7 @@ bool MENUpdate(void) {
             continue;
         }
         #endif
-        if (code == KEY_SYSRQ) { if (open) _Close(); else _Open(); }
+        if (code == KEY_MENU) { if (open) _Close(); else _Open(); }
         else if (open) {
             changed = true;message[0] = '\0';
             if (browsing) _BrowseKey(code); else _MenuKey(code);

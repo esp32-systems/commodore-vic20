@@ -444,7 +444,11 @@ void MCHSetHertz(int n) { hertz = chosen = (n == 60) ? 60 : 50; }
 void MCHUseHertz(int n) { hertz = (n == 0) ? chosen : n; }
 int MCHGetChosenHertz(void) { return chosen; }
 int MCHGetHertz(void) { return hertz; }
-void MCHSetBlocks(int n) { nextBlocks = n & 31; }
+
+static int chosenBlocks = 0;
+void MCHSetBlocks(int n) { nextBlocks = chosenBlocks = n & 31; }
+void MCHUseBlocks(int n) { nextBlocks = n & 31; }
+int MCHGetChosenBlocks(void) { return chosenBlocks; }
 int MCHGetBlocks(void) { return nextBlocks; }
 
 /**

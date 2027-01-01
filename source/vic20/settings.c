@@ -68,7 +68,7 @@ static const struct {
     void (*set)(int value);
 } settings[] = {
     { "hertz",50,60,MCHGetChosenHertz,MCHSetHertz },
-    { "memory",0,31,MCHGetBlocks,MCHSetBlocks },                                    // BLOCK_..., added
+    { "memory",0,31,MCHGetChosenBlocks,MCHSetBlocks },                              // BLOCK_..., added
     { "display",50,60,SETGetDisplay,SETSetDisplay },
     { "turbo",0,1,_GetTurbo,_SetTurbo },
     { "tapesfast",0,1,MCHGetTapesFast,MCHSetTapesFast },
@@ -112,6 +112,8 @@ void SETLoad(void) {
         if (strncmp(line,"drive",5) == 0 && atoi(line + 5) >= 8 && !DRVInsert(atoi(line + 5) - 8,value)) LOG("There is no %s",value);
         if (strcmp(line,"cartridge") == 0 && !CARInsert(value)) LOG("There is no %s",value);
         if (strcmp(line,"tape") == 0 && !TAPInsert(value)) LOG("There is no %s",value);
+        if (strcmp(line,"cartridgehertz") == 0 && CARWhere(0)[0] != '\0') MCHUseHertz((number == 60) ? 60 : 50);
+        if (strcmp(line,"cartridgememory") == 0 && CARWhere(0)[0] != '\0') MCHUseBlocks(number);
         for (int i = 0;i < SETTINGS;i++)
             if (strcmp(line,settings[i].name) == 0 && number >= settings[i].low && number <= settings[i].high) settings[i].set(number);
     }
@@ -129,6 +131,8 @@ bool SETSave(void) {
     for (int i = 0;i < SETTINGS;i++) size += snprintf(data + size,sizeof(data) - size,"%s %d\n",settings[i].name,settings[i].get());
     for (int i = 0;i < DRV_UNITS;i++) size += snprintf(data + size,sizeof(data) - size,"drive%d %s\n",i + 8,DRVWhere(i));
     for (int i = 0;CARWhere(i)[0] != '\0' && size < (int)sizeof(data);i++) size += snprintf(data + size,sizeof(data) - size,"cartridge %s\n",CARWhere(i));
+    if (CARWhere(0)[0] != '\0' && size < (int)sizeof(data))                         // It is still in next time, so needs what it has now.
+        size += snprintf(data + size,sizeof(data) - size,"cartridgehertz %d\ncartridgememory %d\n",MCHGetHertz(),MCHGetBlocks());
     if (TAPWhere()[0] != '\0' && size < (int)sizeof(data)) size += snprintf(data + size,sizeof(data) - size,"tape %s\n",TAPWhere());
     if (tryNext && size < (int)sizeof(data)) size += snprintf(data + size,sizeof(data) - size,"trydisplay 1\n");
     if (size >= (int)sizeof(data)) return false;

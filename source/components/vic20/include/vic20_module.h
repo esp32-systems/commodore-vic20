@@ -56,6 +56,8 @@ void MCHUseHertz(int hertz);                                                    
 int MCHGetChosenHertz(void);                                                        // What was set
 void MCHSetBlocks(int blocks);                                                      // BLOCK_..., from the next reset
 int MCHGetBlocks(void);
+void MCHUseBlocks(int blocks);                                                      // The same for one game
+int MCHGetChosenBlocks(void);                                                       // What was set
 void MCHRunFrame(bool draw);
 int64_t MCHNow(void);                                                               // Cycles since the start
 int MCHFrameCycle(void);                                                            // Since the frame began
@@ -95,6 +97,7 @@ bool PRGRunFile(const char *path);                                              
 bool PRGRunTape(void);                                                              // The one that is in
 void PRGFrame(void);                                                                // Once a frame
 void PRGCancel(void);                                                               // It is reset, so don't start it after all
+void PRGForget(void);                                                               // What it needed : back to what was set
 bool CARInsert(const char *path);                                                   // Add a cartridge's file. "" takes them all out. Then reset
 const char *CARWhere(int n);                                                        // The nth file, or ""
 int CARLoad(uint8_t *memory);                                                       // Put them there. Which blocks they fill
@@ -112,6 +115,7 @@ bool KEYRestore(void);
 void KEYType(const char *text);
 bool KEYIsTyping(void);
 bool KEYIsWaiting(void);
+void KEYWaitForRelease(void);                                                       // What is down now isn't for the VIC-20
 void KEYSetJoystick(uint8_t bits);                                                  // JOY_...
 void KEYHoldJoystick(uint8_t bits);                                                 // As well as those
 uint8_t KEYGetJoystick(void);

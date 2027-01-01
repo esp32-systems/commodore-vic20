@@ -1,5 +1,21 @@
 # Changes
 
+## 1st January 2027 : version 1.6
+
+- **Ctrl-F11 opens the menu**, and closes it. It was Print Screen, which Windows and Linux use for a picture of the screen. Print Screen is now an ordinary key.
+- **The Windows and Linux downloads have `control.py`**, which works the emulator from a script or the command line. It needs Python 3. `control.md` has its commands.
+- `install.md` explains the launcher, which keeps several emulators on the board.
+- **Closing the menu with Escape doesn't stop a BASIC program.** The VIC-20 saw the key too, as RUN/STOP.
+- **It starts without the NTSC KERNAL or the 1541's ROM**, which are only for some things. It waited for them for ever.
+- **"Memory added" is yours again after a game** : what each game was given was kept as if you had set it. The same file started again keeps what the menu has, so a game that needs more can be given it.
+- **"Start a file" takes every kind of cartridge's file**, such as `.bin`.
+- The menu's list of cartridges or tapes doesn't close the emulator after `-cart` or `-tape` with no `/`, nor does `-memory` with nothing after it.
+- A program that goes at `$2000` or above has memory there.
+- **16K cartridges in one file for `$2000` and `$A000` start** : Centipede, Dig Dug, Donkey Kong and Dancing Bear. The second half went to `$4000`.
+- **`[8k]` or `[16k]` in a file's name gives it just that much.** It was 24K for either, and Strategic Advance won't start with more than 16K. `[use memory-settings block 1,5]` gives it block 5 too.
+- `+` is on both of the keys that only keyboards such as British ones have.
+- `-tape` says if it can't be used, and so does `-load` with a tape, which it ran as a program.
+
 ## 1st January 2027 : version 1.5
 
 - **On the SD card, everything but the ROMs is in `/software/commodore-vic20`**, which was `/commodore-vic20`. Move yours, or it won't find them. That is the games, the disks, and the settings. The ROMs stay in `/systems/roms/commodore-vic20`.

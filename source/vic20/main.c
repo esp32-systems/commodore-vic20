@@ -45,8 +45,8 @@
 
 #define FLAT_OUT_US     (14000)
 static ROMFILE roms[MCH_ROMS + 1] = {                                               // In MCHROM's order
-    { "basic-901486-01.bin",0x2000 },{ "kernal.901486-07.bin",0x2000 },{ "kernal.901486-06.bin",0x2000 },
-    { "chargen-901460-03.bin",0x1000 },{ "dos1541-325302-01+901229-05.bin",0x4000 },{ NULL }
+    { "basic-901486-01.bin",0x2000 },{ "kernal.901486-07.bin",0x2000 },{ "kernal.901486-06.bin",0x2000,true },
+    { "chargen-901460-03.bin",0x1000 },{ "dos1541-325302-01+901229-05.bin",0x4000,true },{ NULL }
 };
 
 static int speed = -1;
@@ -66,7 +66,7 @@ static void _Machine(void) {
         const char *option = COMArgument(i),*value = COMArgument(i + 1);
         if (strcmp(option,"-pal") == 0) { MCHSetHertz(50);isGiven = true; }
         if (strcmp(option,"-ntsc") == 0) { MCHSetHertz(60);isGiven = true; }
-        if (strcmp(option,"-memory") == 0) { _MoreMemory(atoi(value));isGiven = true; }
+        if (strcmp(option,"-memory") == 0 && value != NULL) { _MoreMemory(atoi(value));isGiven = true; }
     }
 }
 
@@ -86,7 +86,7 @@ static void _Options(void) {
             if (cartridges++ == 0) CARInsert("");                                   // (Not with the settings' one)
             if (!CARInsert(value)) LOG("%s can't be used as a cartridge",value);
         }
-        if (strcmp(option,"-tape") == 0 && TAPInsert(value)) TAPPlay(true);
+        if (strcmp(option,"-tape") == 0) { if (TAPInsert(value)) TAPPlay(true); else LOG("%s can't be used as a tape",value); }
         if (strcmp(option,"-start") == 0) startFile = value;
         if (strcmp(option,"-load") == 0) loadFile = value;
         if (strcmp(option,"-speed") == 0) speed = atoi(value);
@@ -164,6 +164,8 @@ int MAINPROGRAM(void) {
     if (!VIDInitialise()) { LOG("Not enough memory");return 1; }
     CTLSetWaiting(true);
     if (!ROMLoad("commodore-vic20",roms,CTLUpdate)) return 1;
+    if (roms[ROM_KERNAL_NTSC].data == NULL) LOG("There is no %s, so NTSC has the PAL KERNAL",roms[ROM_KERNAL_NTSC].name);
+    if (roms[ROM_1541].data == NULL) LOG("There is no %s, so drive 8 isn't a 1541",roms[ROM_1541].name);
     MCHSetROMs(roms);
     for (int i = 0;i < MCH_ROMS;i++) if (i != ROM_1541) ROMFree(&roms[i]);
     CTLSetWaiting(false);

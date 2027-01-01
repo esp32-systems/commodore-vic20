@@ -17,6 +17,8 @@
 - LOAD from a D64 is quick. Games' own loaders are as slow as they were, or with "Quick, flat out" a little faster.
 - How loud each voice is, is a curve like what was measured from a real one, and not the same.
 
+These don't start here, and haven't been tried in VICE : Gunslinger's tape stops at `LOADING`, Clear Round's stops at `READY.` after its second part, and E.T.'s cartridge shows only a colour.
+
 These show nothing, and are the same in VICE : Scram 20, Flipper 1.0, Submarine Commander and Arachnoid's cartridges as the files that were tried.
 
 ## On the board
